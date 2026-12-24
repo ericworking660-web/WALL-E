@@ -1,0 +1,64 @@
+# 一鍵啟動：docker compose up -d
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883", "${MQTT_WS_PORT:-9001}:9001"]
+    environment:
+      MQTT_USER: ${MQTT_USER:-john}
+      MQTT_PASS: ${MQTT_PASS:-123}
+    volumes:
+      - ./server/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./server/mosquitto/start.sh:/start.sh:ro
+    entrypoint: ["sh", "/start.sh"]
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-iot}
+      MYSQL_USER: ${MYSQL_USER:-iot}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-iotpass}
+      TZ: Asia/Taipei
+    volumes:
+      - ./server/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-rootpass}"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+  web:
+    build: {context: ., dockerfile: server/web/Dockerfile}
+    ports: ["${WEB_PORT:-8080}:80"]
+
+    env_file: [{path: .env, required: false}]
+    environment: &appenv
+      MQTT_HOST: mqtt
+      MQTT_USER: ${MQTT_USER:-john}
+      MQTT_PASS: ${MQTT_PASS:-123}
+      MQTT_WS_PORT: ${MQTT_WS_PORT:-9001}
+      DB_HOST: db
+      DB_NAME: ${MYSQL_DATABASE:-iot}
+      DB_USER: ${MYSQL_USER:-iot}
+      DB_PASS: ${MYSQL_PASSWORD:-iotpass}
+      TZ: Asia/Taipei
+    depends_on:
+      db: {condition: service_healthy}
+      mqtt: {condition: service_started}
+    restart: unless-stopped
+
+  # 老師情境圖的 save_mqtt_to_db.php：一直開著，訂閱 sensor/data 和 light，寫進 MySQL
+  subscriber:
+    build: {context: ., dockerfile: server/web/Dockerfile}
+    command: ["php", "/var/www/html/save_mqtt_to_db.php"]
+    volumes: ["./tools:/tools:ro"]
+    environment: *appenv
+    depends_on:
+      db: {condition: service_healthy}
+      mqtt: {condition: service_started}
+    restart: unless-stopped
+
+volumes:
+  dbdata:

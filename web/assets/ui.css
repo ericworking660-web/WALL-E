@@ -1,0 +1,98 @@
+/* WALL-E 控制中心：共用外觀。顏色取自工業機具：烤漆鋼板、安全黃、鏽、指示燈綠 */
+:root{
+  --plate:#dcd6c8;      /* 烤漆鋼板（頁面底色） */
+  --plate-2:#cfc8b6;    /* 深一階的板面 */
+  --panel:#ebe7dd;      /* 區塊面板 */
+  --ink:#23251f;        /* 石墨橄欖：文字 */
+  --ink-2:#5b5d52;      /* 次要文字 */
+  --line:#b5ad99;       /* 分隔線 */
+  --yellow:#e3a919;     /* 工業黃：主要強調、量表 */
+  --rust:#8a4b2c;       /* 鏽：警告 */
+  --led:#4fae63;        /* 指示燈綠 */
+  --led-off:#9d9886;
+  --font:"Barlow","Noto Sans TC",system-ui,sans-serif;
+  --mark:"Barlow","Noto Sans TC",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:16px/1.5 var(--font);color:var(--ink);background:var(--plate)}
+a{color:inherit}
+button{font:inherit;color:var(--ink)}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+
+/* ---------- 標題列 ---------- */
+.top,.rail{font:16px/1.5 var(--font)}
+.top{display:flex;align-items:stretch;gap:0;background:var(--ink);color:var(--plate);min-height:52px}
+.mark{display:flex;align-items:center;gap:10px;padding:0 18px;text-decoration:none;color:#f2ede3;font:700 20px/1 var(--mark);letter-spacing:.01em;white-space:nowrap}
+.mark::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--yellow)}
+.mark small{font:500 13px/1 var(--font);color:var(--led-off);letter-spacing:0}
+.nav{display:flex;margin-left:auto}
+.nav a{display:flex;align-items:center;padding:0 18px;text-decoration:none;font-weight:600;color:#cfc9ba;border-left:1px solid #3a3d34}
+.nav a:hover{color:#fff;background:#2e3129}
+.nav a[aria-current=page]{color:var(--ink);background:var(--yellow)}
+
+/* ---------- 狀態列：像機器上的指示燈 ---------- */
+.rail{display:flex;gap:22px;align-items:center;padding:7px 18px;background:var(--plate-2);border-bottom:1px solid var(--line);font-size:14px;color:var(--ink-2);flex-wrap:wrap}
+.lamp{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.lamp i{width:10px;height:10px;border-radius:50%;background:var(--led-off);box-shadow:inset 0 -1px 2px rgba(0,0,0,.35)}
+.lamp[data-s=on] i{background:var(--led);box-shadow:0 0 6px var(--led),inset 0 -1px 2px rgba(0,0,0,.25)}
+.lamp[data-s=warn] i{background:var(--yellow)}
+.lamp[data-s=bad] i{background:var(--rust)}
+.lamp b{color:var(--ink);font-weight:600}
+.rail .spacer{margin-left:auto}
+
+/* ---------- 版面 ---------- */
+.page{max-width:1120px;margin:0 auto;padding:22px 18px 40px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:16px}
+.panel h2{font-size:15px;font-weight:600;margin:0 0 10px;color:var(--ink-2)}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink-2);font-size:14px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border:1.5px solid var(--ink);background:var(--panel);border-radius:3px;cursor:pointer;font-weight:600}
+.btn:hover{background:#fff}
+.btn:active,.btn[aria-pressed=true]{background:var(--yellow)}
+
+/* ---------- 分段量表（像電量指示） ---------- */
+.meter{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;height:46px}
+.meter span{background:#c4bca9;border-radius:2px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.08)}
+.meter span.on{background:var(--yellow)}
+.meter.alert span.on{background:var(--rust)}
+
+@media (max-width:720px){
+  .top{flex-wrap:wrap}.mark{padding:12px 14px}.nav{margin-left:0;width:100%}
+  .nav a{flex:1;justify-content:center;padding:11px 0;border-left:0;border-top:1px solid #3a3d34}
+  .rail{gap:12px;padding:5px 12px;font-size:13px}
+  .rail .spacer,#lClock{display:none}
+  .mark{padding:8px 14px}.nav a{padding:9px 0}
+  .nav a.minor{flex:0 0 auto;padding:9px 14px;font-size:13px;font-weight:500;color:#9d9886}
+  .nav a.minor[aria-current=page]{color:var(--ink)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- 全螢幕工具頁（接線台、安裝圖）：外框佔上面兩列，原本的兩欄放第三列 ---------- */
+body.shell.tool{grid-template-rows:auto auto minmax(0,1fr)!important;height:100vh}
+body.shell.tool>.top,body.shell.tool>.rail{grid-column:1/-1}
+@media (max-width:820px){
+  /* 手機：工具頁改成上下排：上面是圖（固定高度），下面是步驟清單，整頁往下滑 */
+  body.shell.tool{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto 58vh auto!important;height:auto!important;min-height:100vh;overflow:auto!important}
+  body.shell.tool>aside{grid-column:1;border-left:0!important;border-top:1px solid var(--line);height:auto!important;max-height:none!important;overflow:visible!important}
+  body.shell.tool .scale,body.shell.tool .legend{display:none}
+  body.shell.tool .lbl:not(.cur){display:none!important}
+  body.shell.tool .views{flex-wrap:wrap;right:12px}
+}
+
+/* ---------- 連線設定 ---------- */
+.lamp.conn{border:1px solid var(--line);background:var(--panel);border-radius:3px;padding:3px 9px;font:inherit;color:var(--ink-2);cursor:pointer}
+.lamp.conn:hover{background:#fff}
+.btn.primary{background:var(--ink);color:var(--yellow)}
+.btn.primary:hover{background:#3a3d34}
+.conn-dlg{border:1px solid var(--ink);border-radius:4px;padding:0;max-width:520px;width:calc(100% - 24px);background:var(--panel);color:var(--ink)}
+.conn-dlg::backdrop{background:rgba(35,37,31,.45)}
+.conn-dlg form{padding:18px}
+.conn-dlg h2{margin:0 0 12px;font-size:18px}
+.conn-dlg .opt{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.conn-dlg .opt>input{margin-top:5px;accent-color:var(--ink)}
+.conn-dlg .opt span{display:block;font-size:14px;color:var(--ink-2)}
+.conn-dlg .opt b{display:block;font-size:16px;color:var(--ink)}
+.conn-dlg .row{display:flex;gap:6px}
+.conn-dlg input:not([type=radio]){font:inherit;width:100%;margin-top:6px;padding:7px 8px;border:1px solid var(--line);border-radius:3px;background:#fff}
+.conn-dlg menu{display:flex;justify-content:flex-end;gap:8px;margin:14px 0 0;padding:0}

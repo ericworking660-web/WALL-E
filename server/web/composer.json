@@ -1,0 +1,6 @@
+{
+  "require": {
+    "php": ">=8.1",
+    "php-mqtt/client": "^2.2"
+  }
+}

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>控制台</title>
+<script type="module" src="assets/shell.js" data-page="console"></script>
+<style>
+body{min-height:100vh}
+.console{max-width:1240px;margin:0 auto;padding:14px 16px 28px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.15fr);grid-template-areas:"stat stat stat" "move act joint" "log log log"}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0}
+.card h2{font-size:13px;font-weight:600;color:var(--ink-2);margin:0 0 10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- 狀態列 ---------- */
+.stat{grid-area:stat;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:22px;align-items:center;padding:12px 16px}
+.dist{display:flex;align-items:baseline;gap:6px;min-width:7.5em}
+.dist b{font:700 44px/1 var(--font);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.dist span{color:var(--ink-2)}
+.stat.alert .dist b{color:var(--rust)}
+.stat .meter{height:30px;grid-auto-columns:1fr}
+.stat.alert .meter span.on{background:var(--rust)}
+.env{display:flex;gap:18px;white-space:nowrap}
+.env b{font:600 22px/1 var(--font);font-variant-numeric:tabular-nums}
+.env span{display:block;font-size:12px;color:var(--ink-2);margin-top:3px}
+.light{display:flex;gap:6px}
+.sw{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1.5px solid var(--ink);border-radius:999px;background:var(--panel);font-weight:600;cursor:pointer}
+.sw i{width:30px;height:18px;border-radius:9px;background:var(--led-off);position:relative;transition:background .15s}
+.sw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw[aria-pressed=true] i{background:var(--yellow)}.sw[aria-pressed=true] i::after{transform:translateX(12px)}
+
+/* ---------- 移動 ---------- */
+.move{grid-area:move;display:flex;flex-direction:column}
+#pad{flex:1;display:grid;place-items:center;padding:6px 0 12px}
+#stick{width:min(100%,250px);aspect-ratio:1;border-radius:50%;border:2px solid var(--ink);position:relative;touch-action:none;background:radial-gradient(circle,var(--plate) 0 29%,transparent 30%),repeating-radial-gradient(circle,transparent 0 23px,var(--plate-2) 24px 25px)}
+#knob{position:absolute;width:30%;aspect-ratio:1;border-radius:50%;background:var(--ink);left:35%;top:35%;transition:transform .12s;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+#stick.active #knob{transition:none;background:var(--rust)}
+.tracks{display:grid;grid-template-columns:3.2em 1fr 2.4em;gap:6px 8px;align-items:center;font-size:13px;color:var(--ink-2)}
+.tracks .num{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.dm{height:8px;background:var(--plate-2);border-radius:4px;position:relative;overflow:hidden}
+.dm i{position:absolute;top:0;bottom:0;left:50%;background:var(--rust)}
+
+/* ---------- 動作 ---------- */
+.act{grid-area:act}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.grid button{padding:12px 4px}
+.act button:active{background:var(--yellow)}
+details{margin-top:12px}
+summary{font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;padding:4px 0}
+.sounds{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sounds button{padding:6px 10px;font-size:13px;border-color:var(--line)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.opts .sw{font-size:13px;padding:6px 10px}
+
+/* ---------- 關節 ---------- */
+.joint{grid-area:joint}
+.servo{display:grid;grid-template-columns:22px 3.4em minmax(0,1fr) 2.2em;gap:8px;align-items:center;min-height:40px}
+.servo input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);margin:0}
+.servo .nm{font-size:14px}
+.servo .num{text-align:right;font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.servo.off .nm,.servo.off .num{opacity:.45}.servo.off .track{opacity:.3;pointer-events:none}
+.track{position:relative;height:32px}
+.track input{position:absolute;inset:0;width:100%;margin:0;opacity:0;cursor:pointer}
+.track .rail{position:absolute;left:0;right:0;top:14px;height:4px;background:var(--plate-2);border-radius:2px}
+.track .tgt{position:absolute;top:7px;width:2px;height:18px;background:var(--ink-2)}
+.track .pos{position:absolute;top:9px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--rust)}
+
+/* ---------- 紀錄 ---------- */
+.log{grid-area:log;padding:0}
+.log>details{margin:0}.log summary{padding:12px 14px}
+.logbody{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;padding:0 14px 14px}
+#chart{width:100%;height:150px;display:block;background:var(--plate);border-radius:4px}
+.alerts{list-style:none;margin:0;padding:0;font-size:14px;font-variant-numeric:tabular-nums}
+.alerts li{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line)}
+.alerts li:first-child{border-top:0}
+
+@media (max-width:900px){
+  .console{grid-template-columns:minmax(0,1fr);grid-template-areas:"stat" "move" "act" "joint" "log";padding:8px 8px 20px;gap:8px}
+  .stat{position:sticky;top:0;z-index:5;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 14px;padding:10px 12px;box-shadow:0 6px 10px -8px rgba(0,0,0,.35)}
+  .dist b{font-size:32px}.dist{min-width:5.6em}
+  .stat .meter{grid-column:1/-1;grid-row:2;height:10px}
+  .env{gap:12px}.env b{font-size:18px}
+  .light{grid-column:3;grid-row:1}
+  .light .sw{padding:6px 10px}
+  .light .sw span,.light #buzz span{display:none}
+  #stick{width:min(70vw,250px)}
+  .logbody{grid-template-columns:1fr}
+}
+</style>
+<main class="console">
+  <section class="card stat" id="stat" aria-label="即時狀態">
+    <div class="dist"><b id="d">—</b><span>cm</span></div>
+    <div class="meter" id="meter" aria-hidden="true"></div>
+    <div class="env"><div><b id="t">—</b><span>°C</span></div><div><b id="h">—</b><span>%</span></div></div>
+    <div class="light">
+      <button class="sw" id="lightBtn" aria-pressed="false"><i></i>燈</button>
+      <button class="btn" id="buzz" aria-label="蜂鳴器叫一聲">叫一聲</button>
+    </div>
+  </section>
+
+  <section class="card move" aria-labelledby="hMove">
+    <h2 id="hMove">移動</h2>
+    <div id="pad"><div id="stick" role="application" aria-label="搖桿：按住往想去的方向拖"><div id="knob"></div></div></div>
+    <div class="tracks">
+      <span>左履帶</span><div class="dm"><i id="mL"></i></div><span class="num" id="tL">0</span>
+      <span>右履帶</span><div class="dm"><i id="mR"></i></div><span class="num" id="tR">0</span>
+    </div>
+  </section>
+
+  <section class="card act" aria-labelledby="hAct">
+    <h2 id="hAct">動作</h2>
+    <div class="grid" id="anims"></div>
+    <details id="sndBox"><summary>聲音</summary><div class="sounds" id="sounds"></div></details>
+    <div class="opts">
+      <button class="sw" id="idle" aria-pressed="true"><i></i>閒置小動作</button>
+      <button class="sw" id="localSound" aria-pressed="false"><i></i>這台裝置也出聲</button>
+    </div>
+  </section>
+
+  <section class="card joint" aria-labelledby="hJoint">
+    <h2 id="hJoint">關節</h2>
+    <div id="servos"></div>
+  </section>
+
+  <section class="card log">
+    <details id="logBox"><summary>感測紀錄</summary>
+      <div class="logbody">
+        <svg id="chart" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="最近的距離變化"></svg>
+        <div><h2>太近（小於 20 cm）</h2><ul class="alerts" id="alerts"><li class="muted">沒有</li></ul></div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<script type="module">
+import { createEngine } from './walle_engine.js';
+import { bus, ready } from './assets/bus.js';
+const D = await (await fetch('walle_data.json')).json();
+const sim = createEngine(D);
+const $ = id => document.getElementById(id);
+const ZH = {head:'轉頭',neckTop:'點頭',neckBot:'伸脖子',eyeR:'右眼',eyeL:'左眼',armL:'左手',armR:'右手'};
+const ANIM_ZH = {boot:'開機',greet:'打招呼',curious:'好奇',happy:'開心',sad:'難過',startled:'嚇一跳',no:'搖頭',rest:'回原位'};
+const SOUND_ZH = {curious:'欸？',wonder:'喔～',happy:'咿咿',sad:'嗚…',startled:'哇！',greet:'招呼',no:'嗯嗯',servo:'馬達',tracks:'履帶',boot:'開機音',alert:'嗶嗶'};
+const pub = (t, m) => bus.publish(t, m);
+const toggle = (el, on) => el.setAttribute('aria-pressed', on);
+const isOn = el => el.getAttribute('aria-pressed') === 'true';
+
+// ================= 狀態（感測頭） =================
+const TH = 20, SEG = 20;
+$('meter').innerHTML = '<span></span>'.repeat(SEG);
+let series = [], alerts = [], env = null, light = null, useDb = false;
+function renderStat() {
+  const last = series.at(-1), d = last && last.distance != null ? +last.distance : null, al = last && last.alert == 1;
+  $('d').textContent = d === null ? '—' : d.toFixed(0);
+  $('stat').classList.toggle('alert', !!al);
+  const lit = d === null ? 0 : Math.max(1, Math.min(SEG, Math.round(d / 200 * SEG)));
+  [...$('meter').children].forEach((s, i) => s.classList.toggle('on', i < lit));
+  $('t').textContent = env ? (+env.temperature).toFixed(1) : '—';
+  $('h').textContent = env ? (+env.humidity).toFixed(0) : '—';
+  toggle($('lightBtn'), light == 1);
+  if ($('logBox').open) renderLog();
+}
+function renderLog() {
+  $('alerts').innerHTML = alerts.length ? alerts.map(a => `<li><span>${String(a.created_at).slice(-8)}</span><span>${(+a.distance).toFixed(0)} cm</span></li>`).join('') : '<li class="muted">沒有</li>';
+  const pts = series.filter(r => r.distance != null), W = 600, H = 150, max = Math.max(120, ...pts.map(r => +r.distance));
+  const x = i => pts.length < 2 ? 0 : i * W / (pts.length - 1), y = v => H - (v / max) * (H - 12) - 6;
+  $('chart').innerHTML = `<rect x="0" y="${y(TH)}" width="${W}" height="${H - y(TH)}" fill="#8a4b2c" opacity=".12"/><line x1="0" x2="${W}" y1="${y(TH)}" y2="${y(TH)}" stroke="#8a4b2c" stroke-dasharray="6 5"/>` +
+    `<path d="${pts.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(+r.distance).toFixed(1)}`).join('')}" fill="none" stroke="#23251f" stroke-width="2.2" stroke-linejoin="round"/>`;
+}
+$('logBox').addEventListener('toggle', () => $('logBox').open && renderLog());
+async function control(cmd) {   // 自己的伺服器：走老師情境 網頁 → PHP → MQTT；其他方式直接送 MQTT
+  if (useDb) { try { await fetch('publish_light.php?cmd=' + cmd, { method: 'POST' }); return; } catch {} }
+  pub('control', cmd);
+}
+$('lightBtn').onclick = () => { const on = !isOn($('lightBtn')); toggle($('lightBtn'), on); control(on ? '1' : '0'); };
+$('buzz').onclick = () => control('b');
+async function poll() {
+  try {
+    const j = await (await fetch('light_status.php?n=60', { cache: 'no-store' })).json();
+    series = j.series; alerts = j.alerts; env = j.env; light = j.light ? +j.light.status : null; renderStat();
+  } catch {}
+}
+
+// ================= 遙控 =================
+const live = { pose: D.servos.map(s => s.rest), target: D.servos.map(s => s.rest), drive: [0, 0] };
+let actx;
+function playLocal(name) {
+  actx ??= new AudioContext();
+  const pcm = sim.render(name, (Math.random() * 1e9) | 0);
+  const buf = actx.createBuffer(1, pcm.length, D.SR), ch = buf.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+  const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); src.start();
+}
+const localOn = () => isOn($('localSound'));
+const onSimSound = name => { if (localOn()) playLocal(name); };
+
+bus.on('message', (topic, m) => {
+  if (topic === 'walle/pose') {
+    const v = m.split(',').map(Number);
+    if (v.length >= 9) { live.pose = v.slice(0, 7); live.drive = v.slice(7, 9); }
+    if (v.length >= 16) live.target = v.slice(9, 16);
+  } else if (topic === 'walle/state') {
+    try {
+      const j = JSON.parse(m); if (j.pose) live.pose = j.pose; if (j.drive) live.drive = j.drive;
+      if (typeof j.idle === 'number') toggle($('idle'), !!j.idle);
+      if (typeof j.en === 'string') rows.forEach((x, k) => { x.en.checked = j.en[k] !== '0'; x.row.classList.toggle('off', !x.en.checked); });
+    } catch {}
+  } else if (topic === 'sensor/data' && !useDb) {
+    try {
+      const j = JSON.parse(m);
+      if (j.temperature != null) env = { temperature: j.temperature, humidity: j.humidity };
+      const r = { distance: j.distance, alert: j.alert, created_at: new Date().toTimeString().slice(0, 8) };
+      series.push(r); if (series.length > 60) series.shift();
+      if (j.alert && j.distance != null) { alerts.unshift(r); alerts.length = Math.min(alerts.length, 8); }
+      renderStat();
+    } catch {}
+  } else if (topic === 'light' && !useDb) { light = m.endsWith('1') ? 1 : 0; renderStat(); }
+});
+setInterval(() => pub('walle/heartbeat', 1), 300);
+
+for (const a of Object.keys(D.anims)) {
+  const b = document.createElement('button'); b.textContent = ANIM_ZH[a] || a;
+  b.onclick = () => { pub('walle/cmd/anim', a); if (localOn()) sim.startAnim(a, onSimSound); };
+  $('anims').append(b);
+}
+for (const s of Object.keys(D.sounds)) {
+  const b = document.createElement('button'); b.textContent = SOUND_ZH[s] || s;
+  b.onclick = () => { pub('walle/cmd/sound', s); if (localOn()) playLocal(s); };
+  $('sounds').append(b);
+}
+$('idle').onclick = () => { const on = !isOn($('idle')); toggle($('idle'), on); pub('walle/cmd/idle', on ? 1 : 0); };
+$('localSound').onclick = () => toggle($('localSound'), !localOn());
+
+const rows = D.servos.map((s, i) => {
+  const r = document.createElement('div'); r.className = 'servo';
+  r.innerHTML = `<input type="checkbox" checked aria-label="啟用${ZH[s.name]}"><label class="nm" for="sv${i}">${ZH[s.name]}</label><div class="track"><div class="rail"></div><div class="tgt"></div><div class="pos"></div>
+    <input id="sv${i}" type="range" min="0" max="100" value="${s.rest}"></div><span class="num">${s.rest}</span>`;
+  $('servos').append(r);
+  const inp = r.querySelector('input[type=range]'), en = r.querySelector('input[type=checkbox]'); let last = 0;
+  const send = v => pub('walle/cmd/pose', D.servos.map((_, k) => k === i ? v : -1).join(','));
+  inp.oninput = () => { live.target[i] = +inp.value; if (performance.now() - last > 80) { last = performance.now(); send(+inp.value); } };
+  inp.onchange = () => send(+inp.value);
+  en.onchange = () => { r.classList.toggle('off', !en.checked); pub('walle/cmd/enable', rows.map(x => x.en.checked ? 1 : 0).join('')); };
+  return { pos: r.querySelector('.pos'), tgt: r.querySelector('.tgt'), num: r.querySelector('.num'), inp, en, row: r };
+});
+
+let joy = [0, 0], drive = [0, 0], lastDrive = 0;
+const stick = $('stick'), knob = $('knob');
+function setJoy(x, y) {
+  joy = [x, y];
+  drive = [Math.round(Math.max(-1, Math.min(1, y + x)) * 100), Math.round(Math.max(-1, Math.min(1, y - x)) * 100)];
+  knob.style.transform = `translate(${x * 110}%,${-y * 110}%)`;
+  sendDrive(true);
+}
+function sendDrive(force) { if (force || performance.now() - lastDrive > 150) { lastDrive = performance.now(); pub('walle/cmd/drive', drive.join(',')); } }
+function move(e) {
+  const r = stick.getBoundingClientRect(), R = r.width / 2;
+  let x = (e.clientX - r.left - R) / R, y = -(e.clientY - r.top - R) / R; const m = Math.hypot(x, y);
+  if (m > 1) { x /= m; y /= m; }
+  setJoy(x, y);
+}
+stick.addEventListener('pointerdown', e => { stick.setPointerCapture(e.pointerId); stick.classList.add('active'); move(e); });
+stick.addEventListener('pointermove', e => { if (stick.classList.contains('active')) move(e); });
+const end = () => { stick.classList.remove('active'); setJoy(0, 0); };
+stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+const keys = new Set();
+function keyJoy() {
+  const y = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
+  const x = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+  setJoy(x * 0.6, y * 0.6);
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { keys.clear(); setJoy(0, 0); e.preventDefault(); return; }
+  if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { keys.add(k); keyJoy(); e.preventDefault(); }
+});
+addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); keyJoy(); });
+addEventListener('blur', () => { keys.clear(); setJoy(0, 0); });
+
+let t0 = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - t0) / 1000); t0 = now;
+  sim.step(dt, localOn() ? onSimSound : null);
+  if (joy[0] || joy[1]) sendDrive(false);
+  rows.forEach((r, i) => {
+    r.pos.style.left = live.pose[i] + '%'; r.tgt.style.left = live.target[i] + '%'; r.num.textContent = Math.round(live.pose[i]);
+    if (document.activeElement !== r.inp) r.inp.value = live.target[i];
+  });
+  [['mL', 'tL', live.drive[0]], ['mR', 'tR', live.drive[1]]].forEach(([m, t, v]) => {
+    const el = $(m); el.style.left = (v < 0 ? 50 + v / 2 : 50) + '%'; el.style.width = Math.abs(v) / 2 + '%'; $(t).textContent = Math.round(v);
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (matchMedia('(min-width:901px)').matches) $('sndBox').open = true;
+
+await ready;
+useDb = bus.hasServer && bus.mode === 'own';
+if (useDb) { poll(); setInterval(poll, 2000); } else renderStat();
+</script>

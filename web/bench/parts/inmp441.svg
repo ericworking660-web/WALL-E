@@ -1,0 +1,19 @@
+<!-- INMP441 麥克風模組示意（常見 6 腳圓板）；腳位順序以實物絲印為準 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="14.0mm" height="17.0mm" viewBox="0 0 14.0 17.0">
+<circle cx="7" cy="8.5" r="6.9" fill="#3b3f9a" stroke="#22256b" stroke-width="0.25"/>
+<rect x="5.2" y="6.9" width="3.6" height="3.2" rx="0.4" fill="#cfd2d6" stroke="#8a8d91" stroke-width="0.15"/>
+<circle cx="7" cy="8.5" r="0.45" fill="#333"/>
+<text x="7" y="12.4" font-size="1.25" fill="#fff" text-anchor="middle" font-family="sans-serif">INMP441</text>
+<circle id="connector0pin" cx="4.46" cy="3.2" r="0.75" fill="#d8b35a" stroke="#8a6d2b" stroke-width="0.2"/>
+<text x="4.46" y="1.9000000000000001" font-size="0.95" fill="#fff" text-anchor="middle" font-family="sans-serif">L/R</text>
+<circle id="connector1pin" cx="7.00" cy="3.2" r="0.75" fill="#d8b35a" stroke="#8a6d2b" stroke-width="0.2"/>
+<text x="7.00" y="1.9000000000000001" font-size="0.95" fill="#fff" text-anchor="middle" font-family="sans-serif">WS</text>
+<circle id="connector2pin" cx="9.54" cy="3.2" r="0.75" fill="#d8b35a" stroke="#8a6d2b" stroke-width="0.2"/>
+<text x="9.54" y="1.9000000000000001" font-size="0.95" fill="#fff" text-anchor="middle" font-family="sans-serif">SCK</text>
+<circle id="connector3pin" cx="4.46" cy="13.8" r="0.75" fill="#d8b35a" stroke="#8a6d2b" stroke-width="0.2"/>
+<text x="4.46" y="15.9" font-size="0.95" fill="#fff" text-anchor="middle" font-family="sans-serif">SD</text>
+<circle id="connector4pin" cx="7.00" cy="13.8" r="0.75" fill="#d8b35a" stroke="#8a6d2b" stroke-width="0.2"/>
+<text x="7.00" y="15.9" font-size="0.95" fill="#fff" text-anchor="middle" font-family="sans-serif">VDD</text>
+<circle id="connector5pin" cx="9.54" cy="13.8" r="0.75" fill="#d8b35a" stroke="#8a6d2b" stroke-width="0.2"/>
+<text x="9.54" y="15.9" font-size="0.95" fill="#fff" text-anchor="middle" font-family="sans-serif">GND</text>
+</svg>

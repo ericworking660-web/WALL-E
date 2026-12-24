@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>接線</title>
+<script type="module" src="../assets/shell.js" data-page="wiring"></script>
+<style>
+:root{--mat:#2f5d50;--ink:#11181c;--paper:#f6f4ee}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:15px/1.5 system-ui,"Noto Sans TC",sans-serif;color:var(--ink)}
+body{display:grid;grid-template-columns:1fr 350px;height:100vh;overflow:hidden}
+#bench{user-select:none;-webkit-user-select:none;position:relative;background:var(--mat);overflow:hidden;cursor:grab;touch-action:none}
+#bench.drag{cursor:grabbing}
+#world{width:100%;height:100%;display:block}
+.hot{fill:transparent;cursor:crosshair}
+.hot:hover,.hot.armed{fill:rgba(255,230,0,.55);stroke:#ffe600;stroke-width:.25}
+.wire{fill:none;stroke-linecap:round;cursor:pointer}
+.wire:hover{filter:drop-shadow(0 0 .6px #fff)}
+.plug,.ferrule{cursor:move}
+#tip{position:absolute;pointer-events:none;background:#111;color:#fff;padding:3px 8px;border-radius:4px;font-weight:600;display:none;white-space:nowrap;z-index:5}
+aside{background:var(--paper);padding:16px 18px 14px;overflow:auto;border-left:1px solid #d9d5c8}
+select{width:100%;font:inherit;padding:6px;margin-bottom:10px}
+h1{font-size:19px;margin:0 0 4px}
+.sub{color:#555;margin:0 0 12px;font-size:13px}
+ol{padding-left:20px;margin:0 0 12px}
+li{margin:4px 0}
+li.ok{color:#1d7a43}
+li.ok::marker{content:"✓ "}
+.colors{display:flex;gap:6px;margin:6px 0 10px}
+.colors button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.colors button[aria-pressed=true]{border-color:#111;outline:2px solid #fff;outline-offset:-4px}
+.row{display:flex;gap:8px;margin:8px 0}
+.row button{flex:1;padding:8px;border:1px solid #bbb;background:#fff;border-radius:6px;cursor:pointer;font:inherit}
+.row button.primary{background:#11181c;color:#fff;border-color:#11181c}
+#result{margin-top:10px;padding:10px;border-radius:6px;background:#fff;border:1px solid #ddd;min-height:44px;font-size:14px}
+.bad{color:#b3261e}.good{color:#1d7a43;font-weight:600}.warn{color:#8a5a00}
+small.note{display:block;margin-top:12px;color:#777;font-size:12px}
+.scale{position:absolute;left:12px;bottom:10px;color:#cfe;font-size:12px}
+.region{fill:rgba(255,255,255,.035);stroke:#cfe;stroke-width:.5;stroke-dasharray:3 2;cursor:zoom-in}
+.region:hover{fill:rgba(255,255,255,.09)}
+.region.done{stroke:#7cff9e;stroke-dasharray:none;stroke-width:.9;filter:drop-shadow(0 0 2px #7cff9e)}
+.rlabel{font-weight:800;fill:#fff;pointer-events:none;paint-order:stroke;stroke:#163a30;stroke-width:1.2px}
+.rcount{fill:#cfe;pointer-events:none;paint-order:stroke;stroke:#163a30;stroke-width:1px}
+.rcount.done{fill:#7cff9e}
+.dim{opacity:.22;transition:opacity .35s}
+.lvl0 #hots{pointer-events:none}
+.flow{stroke-dasharray:2.2 2.2;animation:flow 1.1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-8.8}}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+#crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 8px;font-size:14px}
+#crumbs button{border:0;background:none;color:#1d5c8f;cursor:pointer;font:inherit;padding:0;text-decoration:underline}
+#crumbs span{color:#999}
+#up{margin-bottom:10px;padding:6px 10px;border:1px solid #bbb;background:#fff;border-radius:6px;cursor:pointer;font:inherit}
+.rlist{list-style:none;padding:0}
+.links{display:flex;gap:14px;font-size:13px;margin:0 0 10px}.links a{color:#1d5c8f}
+.rlist li{margin:6px 0}
+.rlist button{width:100%;text-align:left;padding:9px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer;font:inherit;display:flex;justify-content:space-between}
+.rlist button.done{border-color:#1d7a43;color:#1d7a43}
+.step{border:1px solid #ddd8cc;border-radius:6px;margin:6px 0;background:#fff}
+.step>button{width:100%;text-align:left;border:0;background:none;padding:8px 10px;font:inherit;cursor:pointer;display:flex;gap:8px;align-items:center}
+.step>button .n{width:22px;height:22px;border-radius:50%;background:#e5e2d8;display:inline-grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.step.ok>button .n{background:#1d7a43;color:#fff}
+.step.open{border-color:#11181c}
+.step .in{padding:0 12px 10px 40px;font-size:14px}
+.step .in p{margin:4px 0}
+.step .in b{display:block;margin-top:6px;font-size:13px}
+.step .in .badline{color:#8a5a00}
+.step label{display:flex;gap:6px;align-items:center;margin-top:8px;font-weight:600}
+.sndbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sndbtns button{padding:5px 10px;border:1px solid #bbb;border-radius:5px;background:#fff;cursor:pointer;font:inherit}
+.talk{animation:talk .16s ease-in-out infinite alternate}
+@keyframes talk{to{filter:drop-shadow(0 0 2.5px #ffe08a) brightness(1.3)}}
+@media (prefers-reduced-motion:reduce){.talk{animation:none;filter:drop-shadow(0 0 2.5px #ffe08a)}}
+.ser{margin-top:8px;border:1px solid #ddd8cc;border-radius:6px;padding:8px;background:#fbfaf6}
+.serbar{display:flex;flex-wrap:wrap;gap:6px}
+.serbar button{padding:5px 8px;border:1px solid #bbb;border-radius:5px;background:#fff;cursor:pointer;font:inherit;font-size:13px}
+.serbar button:first-child{background:#11181c;color:#fff;border-color:#11181c}
+.serbar button:disabled{opacity:.45;cursor:default}
+.ev{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0;font-size:13px;color:#777}
+.ev .got{color:#1d7a43;font-weight:700}
+.sernote{font-size:12px;color:#777}
+.ser pre{margin:6px 0 0;background:#11181c;color:#cfe;padding:6px 8px;border-radius:4px;font-size:12px;max-height:7.5em;overflow:auto;white-space:pre-wrap}
+</style>
+<body class="tool">
+<div id="bench"><svg id="world" xmlns="http://www.w3.org/2000/svg"><g id="cam"><g id="grid"></g><g id="parts"></g><g id="wires"></g><g id="regions"></g><g id="hots"></g><g id="leads"></g><path id="ghost" class="wire" pointer-events="none" stroke-width="1.1" stroke-dasharray="1 .8" opacity=".8"/></g></svg>
+<div id="tip"></div><div class="scale">實際比例 · 格線 10 mm · 滾輪縮放、拖曳空白處移動</div></div>
+<aside>
+<select id="stage" aria-label="選擇階段"></select><nav id="crumbs" aria-label="目前位置"></nav><button id="up" hidden>↑ 退回上一層（Esc）</button>
+<h1 id="title"></h1>
+<p class="sub" id="intro"></p>
+<div id="steps"></div>
+<div id="wireui"><ol id="tasks"></ol>
+<div>杜邦線顏色</div>
+<div class="colors" id="colors"></div>
+<div class="row"><button id="check" class="primary">檢查接線</button><button id="snd" aria-pressed="true">聲音 開</button><button id="undo">復原</button><button id="clear">重來</button></div></div>
+<div id="result"></div>
+<small class="note" id="note"></small>
+</aside>
+<script>
+const NS='http://www.w3.org/2000/svg',$=id=>document.getElementById(id);
+const COLORS=[['#d32f2f','紅'],['#212121','黑'],['#fbc02d','黃'],['#2e7d32','綠'],['#1565c0','藍'],['#ef6c00','橘'],['#eeeeee','白']];
+const SERVO_LEADS=[['棕','#6d4c41'],['紅','#d32f2f'],['橘','#ef6c00']]; // servo connector0 gnd, 1 vcc, 2 pulse
+const NOTE='零件圖：fritzing-parts、Adafruit Fritzing-Library、Fritzing 論壇 BTS7960 零件（CC BY-SA）；ESP32-S3-CAM 依賣場尺寸圖繪製。電池、降壓模組、分電端子是手畫示意圖。MAX98357 照 Adafruit 版畫，你的模組腳位順序請以絲印為準。';
+// 整機資料。任務 = 兩個接點最後要在同一個電路網上。
+const SERVOS=[0,1,2,3,4,5,6];
+const SYSTEM={id:'sys2',title:'整機',intro:'整台 WALL-E 的電路，一套線。點一區拉近，照右邊的步驟做；雙擊板子看接腳；Esc 退回。照「電源 → 大腦 → 舵機 → 履帶 → 聲音」的順序做。',
+ parts:{esp:['esp',6,68],bb:['minibb',10,104],amp:['max98357',76,102],spk:['speaker',100,98],mic:['inmp441',78,126],pca:['pca',140,58],cap:['cap',206,44],
+  ...Object.fromEntries(SERVOS.map(i=>['s'+i,['servo',146+(i%2)*50,90+Math.floor(i/2)*14]])),
+  L:['bts',60,160],mL:['motor',64,216],R:['bts',120,160],mR:['motor',124,216]},
+ supplies:{bat:['bat',6,6],blk:['block',50,10],py:['py',124,6],m5:['m560',174,6]},
+ regions:{
+  power:{name:'電源：電池、保險絲、分電端子',short:'電源',insts:['bat','blk','py','m5']},
+  brain:{name:'大腦：ESP32-S3 與 5V、3.3V 分配',short:'大腦',insts:['esp','bb'],shared:['m5']},
+  servo:{name:'舵機：PCA9685 與 7 顆舵機',short:'舵機',insts:['pca','cap',...SERVOS.map(i=>'s'+i)],shared:['esp','bb','py']},
+  trackL:{name:'左履帶',short:'左履帶',insts:['L','mL'],shared:['esp','bb','blk']},
+  trackR:{name:'右履帶',short:'右履帶',insts:['R','mR'],shared:['esp','bb','blk']},
+  sound:{name:'聲音：擴大機、喇叭、麥克風',short:'聲音',insts:['amp','spk','mic'],shared:['esp','bb','m5']}},
+ tasks:[
+  ['bat:+','blk:+','電池紅線（經 10A 保險絲）→ 分電端子 +'],['bat:−','blk:−','電池黑線 → 分電端子 −'],
+  ['py:IN+','blk:+','PY-1205 輸入紅線 → 端子 +'],['py:IN−','blk:−','PY-1205 輸入黑線 → 端子 −'],
+  ['m5:IN+','blk:+','mini560 IN+ → 端子 +'],['m5:IN−','blk:−','mini560 IN− → 端子 −'],
+  ['m5:OUT+','esp:5V','mini560 5V → 麵包板 5V 排 → ESP32 5V'],['m5:OUT−','esp:GND','mini560 GND → 麵包板 GND 排 → ESP32 GND'],
+  ['esp:G21','pca:SDA','ESP32 G21 → PCA9685 SDA'],['esp:G47','pca:SCL','ESP32 G47 → PCA9685 SCL'],
+  ['esp:3V3','pca:VCC','ESP32 3V3 → PCA9685 VCC（邏輯電源用 3.3V）'],['esp:GND','pca:GND','ESP32 GND → PCA9685 GND（經 GND 排）'],
+  ['py:OUT+','pca:#connector11','PY-1205 黃線(5V) → 綠色端子 V+'],['py:OUT−','pca:#connector12','PY-1205 輸出黑線 → 綠色端子 GND'],
+  ['cap:+','pca:#connector11','2200µF 電容 長腳(+) → V+ 端子'],['cap:-','pca:#connector12','　電容 短腳(−，灰色帶那側) → GND 端子'],
+  ...SERVOS.flatMap(i=>[['s'+i+':pulse','pca:PWM'+i,`舵機 ${i} 插 CH${i}（棕線在板邊）`],['s'+i+':vcc','pca:5.0V','　紅線在中間 V+'],['s'+i+':gnd','pca:GND','　棕線在板邊 GND']]),
+  ['esp:3V3','L:VCC','3V3 排 → 左板 VCC（pin 7）'],['esp:3V3','L:R_EN','3V3 排 → 左 R_EN'],['esp:3V3','L:L_EN','3V3 排 → 左 L_EN'],
+  ['esp:G14','L:RPWM','G14 → 左 RPWM'],['esp:G38','L:LPWM','G38 → 左 LPWM（對調只會反轉）'],
+  ['blk:+','L:B+','左板 B+ → 分電端子 +（粗線）'],['blk:−','L:B−','左板 B− → 分電端子 −（粗線）'],
+  ['L:M+','mL:端子 1','左 M+ → 左馬達'],['L:M−','mL:端子 2','左 M− → 左馬達另一端'],
+  ['esp:3V3','R:VCC','3V3 排 → 右板 VCC（pin 7）'],['esp:3V3','R:R_EN','3V3 排 → 右 R_EN'],['esp:3V3','R:L_EN','3V3 排 → 右 L_EN'],
+  ['esp:G19','R:RPWM','G19 → 右 RPWM'],['esp:G20','R:LPWM','G20 → 右 LPWM'],
+  ['blk:+','R:B+','右板 B+ → 分電端子 +（粗線）'],['blk:−','R:B−','右板 B− → 分電端子 −（粗線）'],
+  ['R:M+','mR:端子 1','右 M+ → 右馬達'],['R:M−','mR:端子 2','右 M− → 右馬達另一端'],
+  ['m5:OUT+','amp:VIN','5V 排 → MAX98357 Vin'],['m5:OUT−','amp:GND','GND 排 → MAX98357 GND'],
+  ['esp:G40','amp:BCLK','G40 → 麵包板一排 → 擴大機 BCLK'],['esp:G41','amp:LRCLK','G41 → 麵包板一排 → 擴大機 LRC'],['esp:G39','amp:DIN','G39 → 擴大機 DIN'],
+  ['esp:G40','mic:SCK','　同一排 → 麥克風 SCK（和 BCLK 共用時脈）'],['esp:G41','mic:WS','　同一排 → 麥克風 WS（和 LRC 共用）'],['esp:G42','mic:SD','G42 → 麥克風 SD'],
+  ['esp:3V3','mic:VDD','3V3 排 → 麥克風 VDD（只能 3.3V）'],['m5:OUT−','mic:GND','GND 排 → 麥克風 GND'],['m5:OUT−','mic:L/R','GND 排 → 麥克風 L/R（接地 = 左聲道）'],
+  ['amp:VO+','spk:pin1','喇叭一條線 → 端子 +'],['amp:VO-','spk:pin2','喇叭另一條線 → 端子 −'],
+ ],
+ swaps:[['L:RPWM','L:LPWM'],['R:RPWM','R:LPWM'],['mL:端子 1','mL:端子 2'],['mR:端子 1','mR:端子 2'],['spk:pin1','spk:pin2']],
+ forbid:[['L:#connector7','左板 pin 8（GND）不要接：驅動板的 GND 就是 B−，已經經分電端子、mini560 跟 ESP32 共地；再拉一條杜邦線會形成接地迴路，馬達電流可能改走細線。'],
+         ['R:#connector7','右板 pin 8（GND）不要接，理由同左板。']]};
+const STAGES=[SYSTEM];
+const FW='https://github.com/'; // 之後換成你的 repo 網址
+const STEPS={
+ power:[
+  {t:'量電池電壓',do:'電錶轉直流電壓 20V 檔，量電池 XT60 的紅（+）黑（−）。',ok:'3S 鋰電池約 11.1–12.6 V。',bad:'低於 10.5 V：先用 B6neo 充電（LiPo 模式、3S、1A 左右），不要硬用。'},
+  {t:'確認兩個降壓模組',do:'先只接 12V 變壓器（不用電池）。量 PY-1205 輸出黃線對黑線、mini560 OUT+ 對 OUT−。',ok:'兩個都是 5.0–5.3 V。',bad:'mini560 量到 12V：你拿到的是 12V 輸出版，不能給 ESP32 用，要換 5V 版。'},
+  {t:'接線',wire:true,do:'電池紅線先串 10A 保險絲，再鎖進分電端子 +；黑線鎖 −。PY-1205、mini560 的輸入線也鎖進分電端子（拖線頭）。',ok:'清單全部打勾，按「檢查接線」顯示正確。'},
+  {t:'通電前量短路',do:'電池先不要插。通斷檔量分電端子 + 對 −。',ok:'不嗶。',bad:'會嗶：有一條線把 + 和 − 接在一起，找出來再通電。'}],
+ brain:[
+  {t:'確認 TTL 孔能燒錄',do:'USB 插板子上標 TTL 的孔，上傳一支每秒印一行字的小程式（開發板選 ESP32S3 Dev Module）。',ok:'序列埠監控（115200）每秒出現一行字。',bad:'上傳卡在 Connecting：按住 BOOT 再按一下 RST、放開 BOOT。沒有 COM 埠：裝 CH340 驅動。'},
+  {t:'接線',wire:true,do:'mini560 的 5V、GND 插進麵包板兩排，再分到 ESP32 的 5V、GND。3V3 也插一排，等一下給 PCA9685 和驅動板。',ok:'清單全部打勾，檢查顯示正確。'},
+  {t:'上傳 WALL-E 程式',do:'把 firmware/walle_body 的 secrets.example.h 複製成 secrets.h，填 Wi-Fi 和 MQTT。上傳 walle_body.ino。',ok:'序列埠出現「MQTT OK」。',bad:'沒有 MQTT OK：電腦要先 docker compose up；MQTT_HOST 填電腦 IP；手機熱點和電腦要同一個網路。'},
+  {t:'遙控器看到 WALL-E',do:'開 http://localhost:8080/controller.php 。',ok:'右上角顯示「WALL-E 已連線」。'}],
+ servo:[
+  {t:'接線',wire:true,do:'G21→SDA、G47→SCL、3V3 排→VCC、GND 排→GND；PY-1205 5V 線和 2200µF 電容一起鎖進綠色端子；7 個舵機插頭（搖臂先拆）。',ok:'清單全部打勾，檢查顯示正確。'},
+  {t:'通電前量短路',do:'電池不要插。通斷檔量綠色端子 V+ 對 GND。',ok:'不嗶。',bad:'會嗶：查電容有沒有接反、舵機插頭有沒有插歪。'},
+  {t:'校正每顆舵機的範圍',do:'接上電池。序列埠輸入「u 0 1500」讓第 0 顆轉到 1500 µs，慢慢加減，找出不會頂到的兩端，填進 walle_motion.h 的 US_LOW、US_HIGH。7 顆都做。',ok:'每顆在 0 和 100 兩端都不會發出卡住的嗡嗡聲。'},
+  {t:'用遙控器動每一顆',do:'遙控器「姿勢」欄拖動每一條滑桿。',ok:'實機跟著動，紅點跟著走。'},
+  {t:'裝進機身',do:'先按遙控器「回原位」讓舵機回中位，再裝搖臂。依原作者 chillibasket walle-replica 的組裝說明裝進機身。',ok:'每個關節都能順順地轉，舵機線都拉到 PCA9685。'}],
+ trackL:[
+  {t:'接線',wire:true,do:'3V3 排分到左板 VCC、R_EN、L_EN；G14→RPWM、G38→LPWM；B+、B− 用粗線鎖到分電端子；馬達接 M+/M−。pin 8 不接。',ok:'清單全部打勾，檢查顯示正確。'},
+  {t:'通電前量短路',do:'通斷檔量左板 B+ 對 B−。',ok:'不嗶。'},
+  {t:'左履帶轉動',do:'履帶架空。遙控器搖桿往左前輕推。',ok:'左履帶往前轉，放開就停。',bad:'方向反了：對調左馬達兩條線（或 G14/G38）。完全不轉：量驅動板 VCC 是不是 3.3V、B+ 有沒有 12V。'}],
+ trackR:[
+  {t:'接線',wire:true,do:'3V3 排分到右板 VCC、R_EN、L_EN；G19→RPWM、G20→LPWM；B+、B− 鎖到分電端子；馬達接 M+/M−。pin 8 不接。',ok:'清單全部打勾，檢查顯示正確。'},
+  {t:'雙履帶',do:'架空。遙控器搖桿往前、往後、原地左右轉。',ok:'往前時兩邊同向；左右轉時兩邊反向。',bad:'有一邊方向反：對調那一側馬達的兩條線。'}],
+ sound:[
+  {t:'接線',wire:true,do:'G40、G41 各插麵包板一排，再分給擴大機（BCLK、LRC）和麥克風（SCK、WS）；G39→擴大機 DIN、G42→麥克風 SD。擴大機 Vin 接 5V 排；麥克風 VDD 只能接 3V3 排，L/R 接 GND。喇叭兩條線鎖進端子。',ok:'清單全部打勾，檢查顯示正確。'},
+  {t:'先在這裡試聽（模擬）',do:`接好之後實機會發出這些聲音，和 ESP32 用同一套合成器：<div class="sndbtns">${['curious','wonder','happy','sad','startled','greet','no','boot','alert'].map(n=>`<button type="button" onclick="play('${n}')">${({curious:'欸？',wonder:'喔～',happy:'咿咿',sad:'嗚…',startled:'哇！',greet:'招呼',no:'嗯嗯',boot:'開機音',alert:'嗶嗶'})[n]}</button>`).join('')}</div>`,ok:'電腦喇叭發出聲音，畫面上的喇叭跟著閃。'},
+  {t:'實機出聲',do:'上傳 walle_body 後，遙控器按「欸？」、「打招呼」。',ok:'喇叭發出聲音，打招呼時動作和聲音同步。',bad:'沒聲音：查 BCLK/LRC 有沒有對調、Vin 有沒有 5V。太小聲：MAX98357 的 GAIN 腳接 GND 會變大聲。'},
+  {t:'放進前蓋',do:'喇叭貼在前蓋上方那排小格柵背面；麥克風放在方窗一角或另鑽 2 mm 小孔，不要和喇叭貼在一起，免得一直收到自己的聲音。麥克風的程式之後再加。',ok:'喇叭出聲不會被外殼悶住。'}],
+};
+
+let animating=false,reg={},zoom={level:0,region:null,part:null},tween=null;
+let history=[];let P,S,pins={},parent=new Map(),wires=[],plugs={},armed=null,color=0,view={x:0,y:0,k:6},saved={};
+const single=id=>{const p=pins[id];if(!p)return false;if(['minibb','esp','nodemcu','hcsr04','speaker','inmp441'].includes(p.type))return true;
+ if(p.type==='max98357')return !/^VO/.test(p.name);
+ if(p.type==='pca')return p.name!=='PWRIN'&&p.cid!=='connector12';if(p.type==='bts')return /^connector[0-7]$/.test(p.cid);return false};
+const power=id=>{const p=pins[id];return p&&(p.type==='motor'||p.type==='block'||(p.type==='bts'&&/^connector(8|9|10|11)$/.test(p.cid)))};
+// 螺絲端子：電源線頭要鎖在這裡
+const isTerm=id=>{const p=pins[id];return p&&(p.type==='block'||p.type==='motor'||(p.type==='bts'&&/^connector(8|9|10|11)$/.test(p.cid))||(p.type==='pca'&&/^connector1[12]$/.test(p.cid)))};
+function el(n,a={},p){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p&&p.append(e);return e}
+const unit=v=>{const n=parseFloat(v);return /in$/.test(v)?n*25.4:/mm$/.test(v)?n:/px$/.test(v)?n*25.4/72:n*25.4/90};
+function root(a){if(!parent.has(a))parent.set(a,a);while(parent.get(a)!==a)a=parent.get(a);return a}
+function union(a,b){parent.set(root(a),root(b))}
+const svgCache={};
+async function loadPart(inst,type,x,y){
+ const def=P[type];svgCache[def.svg]??=await (await fetch(def.svg)).text();
+ const doc=new DOMParser().parseFromString(svgCache[def.svg],'image/svg+xml').documentElement;
+ doc.setAttribute('width',unit(doc.getAttribute('width')));doc.setAttribute('height',unit(doc.getAttribute('height')));doc.setAttribute('x',x);doc.setAttribute('y',y);
+ doc.querySelectorAll('[id]').forEach(n=>{n.setAttribute('data-pid',n.id);n.removeAttribute('id')});
+ $('parts').append(doc);const m=$('parts').getScreenCTM().inverse();
+ for(const [cid,name] of Object.entries(def.connectors)){
+  const n=doc.querySelector(`[data-pid="${cid}pin"]`);if(!n)continue;const b=n.getBoundingClientRect();
+  const p=new DOMPoint(b.x+b.width/2,b.y+b.height/2).matrixTransform(m);pins[inst+':'+cid]={x:p.x,y:p.y,bx:p.x,by:p.y,name,inst,type,cid};
+  if(LEADED[type]){const q=pins[inst+':'+cid],k=Object.keys(def.connectors).indexOf(cid);q.lead={from:[p.x,p.y],bfrom:[p.x,p.y],color:'#a7adb3',leg:true,cname:LEADED[type][name]||name};q.x=p.x+(k?2.5:-2.5);q.y=p.y+9;q.bx=q.by=null}}
+ reg[inst]={el:doc,x,y,w:+doc.getAttribute('width'),h:+doc.getAttribute('height'),dx:0,dy:0};
+ for(const b of def.buses)for(const c of b.slice(1))union(inst+':'+b[0],inst+':'+c);
+}
+const LEADED={cap:{'+':'長腳 +','-':'短腳 −'}};
+function supply(inst,kind,x,y){ // 手畫示意：電池、降壓模組、分電端子
+ const g=el('g',{},$('parts'));
+ if(kind==='block'){const W=64,H=20;el('rect',{x,y,width:W,height:H,rx:1.5,fill:'#3a3a3a',stroke:'#000','stroke-width':.3},g);
+  const t=el('text',{x:x+W/2,y:y-1.2,'text-anchor':'middle','font-size':2.6,fill:'#fff','font-weight':700},g);t.textContent='分電端子（+ 排、− 排各自相通）';
+  for(const [row,name,col] of [[0,'+','#d32f2f'],[1,'−','#90a4ae']]){const yy=y+6+row*9;el('rect',{x:x+1.5,y:yy-3.2,width:W-3,height:6.4,rx:1,fill:'none',stroke:col,'stroke-width':.5},g);
+   const lt=el('text',{x:x-2.5,y:yy+1.2,'text-anchor':'middle','font-size':3.4,fill:col,'font-weight':800},g);lt.textContent=name;
+   const ids=[];for(let i=0;i<6;i++){const cx=x+7+i*10;el('circle',{cx,cy:yy,r:2.3,fill:'#bdbdbd',stroke:'#616161','stroke-width':.3},g);el('line',{x1:cx-1.4,y1:yy,x2:cx+1.4,y2:yy,stroke:'#424242','stroke-width':.45},g);
+    const id=inst+':t'+row+i;pins[id]={x:cx,y:yy,bx:cx,by:yy,name,inst,type:'block',cid:'t'+row+i};ids.push(id)}
+   for(const id of ids.slice(1))union(ids[0],id)}
+  reg[inst]={el:g,x,y,w:W,h:H,dx:0,dy:0,g:true};return}
+ const D={bat:{W:34,H:18,t:'3S 鋰電池',s:'紅線先串 10A 保險絲',L:[['+','#d32f2f',11,'紅',1],['−','#212121',23,'黑',1]]},
+  py:{W:40,H:20,t:'PY-1205',s:'舵機用 5V 8A',L:[['IN+','#d32f2f',6,'紅',1],['IN−','#212121',14,'黑',1],['OUT+','#fbc02d',26,'黃',1],['OUT−','#212121',34,'黑',1]]},
+  m560:{W:30,H:18,t:'mini560 5V',s:'ESP32、擴大機用',L:[['IN+','#d32f2f',5,'紅',1],['IN−','#212121',11,'黑',1],['OUT+','#ef6c00',19,'橘',0],['OUT−','#212121',25,'黑',0]]}}[kind];
+ const {W,H}=D;el('rect',{x,y,width:W,height:H,rx:2,fill:kind==='bat'?'#1e3a5f':'#2b2b2b',stroke:'#000','stroke-width':.3},g);
+ const t=el('text',{x:x+W/2,y:y+8,'text-anchor':'middle','font-size':3,fill:'#eee','font-weight':700},g);t.textContent=D.t;
+ const t2=el('text',{x:x+W/2,y:y+13,'text-anchor':'middle','font-size':2.1,fill:'#aaa'},g);t2.textContent=D.s+'（示意）';
+ for(const [n,c,dx,cn,term] of D.L){if(kind!=='bat'){const tl=el('text',{x:x+dx,y:y+H-1.2,'text-anchor':'middle','font-size':1.7,fill:'#ccc'},g);tl.textContent=n}
+  pins[inst+':'+n]={x:x+dx,y:y+H+16,home:[x+dx,y+H+16],name:n,inst,type:'psu',cid:n,lead:{from:[x+dx,y+H],bfrom:[x+dx,y+H],color:c,cname:cn,term:!!term}}}
+ reg[inst]={el:g,x,y,w:W,h:H+18,dx:0,dy:0,g:true};
+}
+const NAME={esp:'ESP32-S3',pca:'PCA9685',bts:'驅動板',motor:'馬達',minibb:'麵包板',max98357:'MAX98357',speaker:'喇叭',cap:'2200µF 電容',block:'分電端子',inmp441:'麥克風'};
+const INST={L:'左驅動板',R:'右驅動板',mL:'左馬達',mR:'右馬達'};
+const PSU={bat:'電池',py:'PY-1205',m5:'mini560'};
+function label(id){const p=pins[id];if(!p)return id;
+ if(p.type==='psu')return `${PSU[p.inst]} ${p.name}（${p.lead.cname}線）`;
+ if(p.type==='servo')return `舵機 ${p.inst.slice(1)} ${({gnd:'棕線',vcc:'紅線',pulse:'橘線'})[p.name]}`;
+ if(p.type==='cap')return `電容 ${p.lead.cname}`;
+ if(p.type==='block')return `分電端子 ${p.name}`;
+ if(p.type==='speaker')return `喇叭 ${p.name==='pin1'?'紅線':'黑線'}`;
+ const nm=p.type==='pca'?(p.cid==='connector11'?'V+（綠色端子）':p.cid==='connector12'?'GND（綠色端子）':p.name==='5.0V'?'V+':p.name):p.name;
+ return (INST[p.inst]||NAME[p.type])+' · '+nm+(p.type==='bts'&&/^connector[0-7]$/.test(p.cid)?`（pin ${+p.cid.slice(9)+1}）`:'')}
+function ids(spec){const [inst,name]=spec.split(':');return Object.keys(pins).filter(k=>pins[k].inst===inst&&(name[0]==='#'?pins[k].cid===name.slice(1):pins[k].name===name))}
+// ---------- view ----------
+function draw(){$('cam').setAttribute('transform',`translate(${-view.x*view.k} ${-view.y*view.k}) scale(${view.k})`)}
+function fit(){const bb=$('parts').getBBox(),r=$('bench').getBoundingClientRect(),m=6,H=bb.height+18;view.k=Math.min(r.width/(bb.width+2*m),r.height/(H+2*m));view.x=bb.x-m-(r.width/view.k-bb.width-2*m)/2;view.y=bb.y-m-(r.height/view.k-H-2*m)/2;draw()}
+function grid(){const g=$('grid');for(let i=-20;i<=320;i+=10){el('line',{x1:i,y1:-20,x2:i,y2:260,stroke:'#3f7566','stroke-width':.12},g);if(i<=260)el('line',{x1:-20,y1:i,x2:320,y2:i,stroke:'#3f7566','stroke-width':.12},g)}}
+function tip(e,t){const T=$('tip'),b=$('bench').getBoundingClientRect();T.textContent=t;T.style.left=(e.clientX-b.left+14)+'px';T.style.top=(e.clientY-b.top+14)+'px';T.style.display='block'}
+const untip=()=>$('tip').style.display='none';
+function toWorld(e){const b=$('bench').getBoundingClientRect();return {x:view.x+(e.clientX-b.left)/view.k,y:view.y+(e.clientY-b.top)/view.k}}
+// ---------- dupont jumpers ----------
+function used(id){return wires.filter(w=>w.a===id||w.b===id).length+Object.values(plugs).filter(p=>p.at&&p.at.includes(id)).length+Object.values(pins).filter(p=>p.lead&&p.at===id).length}
+function path(a,b){const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),sag=Math.min(18,5+len*.16);return `M${a.x} ${a.y} C${a.x+dx*.2} ${a.y+dy*.2+sag} ${b.x-dx*.2} ${b.y-dy*.2+sag} ${b.x} ${b.y}`}
+function hots(){const g=$('hots');g.replaceChildren();for(const [id,p] of Object.entries(pins)){if(p.type==='servo'||p.lead||(p.type==='pca'&&/^connector[78]$/.test(p.cid)))continue;
+ const c=el('circle',{cx:p.x,cy:p.y,r:1.25,class:'hot'},g);c.dataset.id=id;
+ c.onpointerenter=c.onpointermove=e=>tip(e,label(id)+(single(id)&&used(id)?'（已插線）':''));c.onpointerleave=untip;
+ c.onclick=e=>{e.stopPropagation();pick(id)}}}
+function snap(){history.push(JSON.stringify({w:wires,pl:Object.fromEntries(Object.entries(plugs).map(([k,p])=>[k,[p.x,p.y,p.flip,p.at]])),l:Object.fromEntries(Object.entries(pins).filter(([k,p])=>p.lead).map(([k,p])=>[k,[p.x,p.y,p.at]]))}));if(history.length>50)history.shift()}
+function undo(){const h=history.pop();if(!h)return;const o=JSON.parse(h);wires=o.w;for(const [k,[x,y,f,a]] of Object.entries(o.pl))Object.assign(plugs[k],{x,y,flip:f,at:a});for(const [k,[x,y,a]] of Object.entries(o.l))Object.assign(pins[k],{x,y,at:a});render()}
+function pick(id){
+ if(single(id)&&used(id)&&armed!==id){say(`<span class="warn">${label(id)} 已經插了一條線。一個接腳只能插一條杜邦線，要分出去就用麵包板。</span>`);return}
+ if(!armed){armed=id;mark();return}
+ if(armed===id){armed=null;mark();return}
+ snap();const pw=power(armed)||power(id),pos=/\+/.test(pins[armed].name+pins[id].name);
+ wires.push({a:armed,b:id,c:pw?(pos?0:1):color,power:pw});armed=null;$('ghost').setAttribute('d','');if(!pw){color=(color+1)%COLORS.length;colorUI()}mark();render()}
+function mark(){document.querySelectorAll('.hot').forEach(c=>c.classList.toggle('armed',c.dataset.id===armed))}
+let litCache=null;function regionLit(w){if(!litCache){const r=netRoot();litCache=Object.fromEntries(Object.keys(S.regions).map(k=>[k,regionDone(k,r)]))}return [w.a,w.b].some(id=>{const k=regionOf(pins[id].inst);return k&&litCache[k]})}
+function render(){litCache=null;const g=$('wires');g.replaceChildren();wires.forEach((w,i)=>{const a=pins[w.a],b=pins[w.b],sw=w.power?1.8:1.1;
+ if(w.pre){el('path',{d:path(a,b),class:'wire',stroke:COLORS[w.c][0],'stroke-width':sw,opacity:.35,'pointer-events':'none'},g);return}
+ el('path',{d:path(a,b),stroke:'#000','stroke-width':sw+.25,opacity:.3,transform:'translate(.25 .35)',fill:'none','pointer-events':'none'},g);
+ const p=el('path',{d:path(a,b),class:'wire'+(S.regions&&(w.power||[a,b].some(q=>q.type==='psu'||/^(5V|VCC|GND|B[+−])$/.test(q.name)))&&regionLit(w)?' flow':''),stroke:COLORS[w.c][0],'stroke-width':sw},g);
+ p.onclick=e=>{e.stopPropagation();snap();wires.splice(i,1);untip();render()};p.onpointerenter=p.onpointermove=e=>tip(e,`${label(w.a)} ↔ ${label(w.b)}${w.power?'（電源粗線）':''}，點一下拔掉`);p.onpointerleave=untip;
+ if(!w.power)for(const q of [a,b])el('rect',{x:q.x-1.25,y:q.y-1.25,width:2.5,height:2.5,fill:'#151515',rx:.3,'pointer-events':'none'},g);});
+ drawLeads();if(!animating){tasks();persist()}}
+// ---------- draggable things: servo plugs and supply leads ----------
+function plugHoles(pl){const d=pl.flip?-1:1;return [0,1,2].map(i=>({x:pl.x,y:pl.y+(1-i)*2.54*d}))} // 0 brown,1 red,2 orange; unflipped: orange on top
+function drawLeads(){const g=$('leads');g.replaceChildren();
+ for(const [inst,pl] of Object.entries(plugs)){const holes=plugHoles(pl);
+  SERVO_LEADS.forEach(([n,c],i)=>{const s=pins[inst+':connector'+i];el('path',{d:`M${s.x} ${s.y} C${s.x-12} ${s.y} ${holes[i].x+12} ${holes[i].y} ${holes[i].x+1.3} ${holes[i].y}`,stroke:c,'stroke-width':.75,fill:'none','pointer-events':'none'},g)});
+  const h=el('rect',{x:pl.x-1.35,y:Math.min(...holes.map(q=>q.y))-1.35,width:2.7,height:7.78,rx:.3,fill:'#1b1b1b',stroke:pl.at?'#7cff9e':'#555','stroke-width':.3,class:'plug'},g);
+  holes.forEach((q,i)=>el('rect',{x:q.x-.5,y:q.y-.5,width:1,height:1,fill:SERVO_LEADS[i][1],'pointer-events':'none'},g));
+  h.onpointerdown=e=>{const now=performance.now();if(e.button===2||now-(pl.lastDown||0)<400){e.stopPropagation();e.preventDefault();pl.lastDown=0;flipPlug(pl);return}pl.lastDown=now;startDrag(e,pl,inst)};h.oncontextmenu=e=>e.preventDefault();
+  h.onpointerenter=h.onpointermove=e=>tip(e,`舵機 ${inst.slice(1)} 插頭（棕 紅 橘）：拖到排針上，雙擊或右鍵翻面${pl.at?'。已插上':''}`);h.onpointerleave=untip;}
+ for(const [id,p] of Object.entries(pins))if(p.lead){const L=p.lead,[fx,fy]=L.from;
+  if(L.leg){el('path',{d:`M${fx} ${fy} L${p.x} ${p.y}`,stroke:L.color,'stroke-width':.55,fill:'none','pointer-events':'none'},g);
+   const f=el('circle',{cx:p.x,cy:p.y,r:1.1,fill:'#cfd4d8',stroke:p.at?'#7cff9e':'#555','stroke-width':.3,class:'ferrule'},g);
+   f.onpointerdown=e=>startDrag(e,p,null);f.onpointerenter=f.onpointermove=e=>tip(e,label(id)+(p.at?' → '+label(p.at):'：拖到端子或麵包板'));f.onpointerleave=untip;continue}
+  el('path',{d:`M${fx} ${fy} C${fx} ${fy+10} ${p.x} ${p.y-10} ${p.x} ${p.y}`,stroke:L.color,'stroke-width':1.7,fill:'none','pointer-events':'none',class:S.regions&&p.at&&regionLit({a:id,b:p.at})?'flow':''},g);
+  const f=el('rect',{x:p.x-1.4,y:p.y-1.7,width:2.8,height:3.4,rx:.4,fill:'#c9b27c',stroke:p.at?'#7cff9e':'#6b5a34','stroke-width':.3,class:'ferrule'},g);
+  f.onpointerdown=e=>startDrag(e,p,null);f.onpointerenter=f.onpointermove=e=>tip(e,label(id)+(p.at?' → '+label(p.at):'：拖到端子上'));f.onpointerleave=untip;}}
+let drag=null;
+function startDrag(e,obj,inst){e.stopPropagation();e.preventDefault();snap();const w=toWorld(e);drag={obj,inst,dx:obj.x-w.x,dy:obj.y-w.y,x0:obj.x,y0:obj.y,at0:obj.at};obj.at=null;untip()}
+function flipPlug(pl){snap();pl.flip=!pl.flip;const was=pl.at;snapPlug(pl);if(was&&!pl.at)pl.flip=!pl.flip,snapPlug(pl);render()}
+function snapPlug(pl){pl.at=null;const holes=plugHoles(pl);const cand=Object.entries(pins).filter(([k,p])=>p.type==='pca');
+ const hit=holes.map(q=>cand.find(([k,p])=>Math.hypot(p.x-q.x,p.y-q.y)<1.6));
+ if(hit.every(Boolean)&&hit.every(h=>used(h[0])===0)){pl.x+=hit[1][1].x-holes[1].x;pl.y+=hit[1][1].y-holes[1].y;pl.at=hit.map(h=>h[0])}}
+function snapLead(p){p.at=null;let best=null,d=2.4;for(const [k,q] of Object.entries(pins)){if(q.lead||q.type==='servo')continue;const dd=Math.hypot(q.x-p.x,q.y-p.y);if(dd<d){d=dd;best=k}}
+ if(best&&!(single(best)&&used(best))){p.x=pins[best].x;p.y=pins[best].y;p.at=best}}
+// ---------- nets & checking ----------
+function netRoot(skipFlipped){const par=new Map(parent);const r=a=>{if(!par.has(a))par.set(a,a);while(par.get(a)!==a)a=par.get(a);return a};const u=(a,b)=>par.set(r(a),r(b));
+ for(const w of wires)u(w.a,w.b);for(const [inst,pl] of Object.entries(plugs))if(pl.at&&!(skipFlipped&&pl.flip))pl.at.forEach((pid,i)=>u(inst+':connector'+i,pid));
+ for(const [id,p] of Object.entries(pins))if(p.lead&&p.at)u(id,p.at);return r}
+const done=(t,r)=>{const L=ids(t[0]).find(a=>pins[a].lead&&pins[a].lead.term);if(L){const at=pins[L].at,T=ids(t[1]);if(!at)return false;if(T.includes(at))return true;const q=pins[T[0]];return pins[at].type===q.type&&pins[at].name===q.name&&r(at)===r(T[0])}return ids(t[0]).some(a=>ids(t[1]).some(b=>r(a)===r(b)))};
+function effTasks(r){let T=S.tasks;for(const [x,y] of S.swaps||[]){const tx=T.find(t=>t[1]===x),ty=T.find(t=>t[1]===y);if(!tx||!ty)continue;
+  if(done([tx[0],y],r)&&done([ty[0],x],r)&&!done(tx,r))T=T.map(t=>t===tx?[t[0],y,t[2]]:t===ty?[t[0],x,t[2]]:t)}return T}
+let stepChecks={};try{stepChecks=JSON.parse(localStorage.getItem('walle2-steps-v1'))||{}}catch{}
+function stepDone(k,i,r){const st=STEPS[k][i];return st.wire?regionTasks(k,r).every(t=>done(t,r)):!!stepChecks[k+i]}
+function stepsDone(k,r){return STEPS[k].filter((_,i)=>stepDone(k,i,r)).length}
+function tasks(){const r=netRoot();if(S.regions){drawRegions();if(!animating)regionSounds(r);const SP=$('steps');
+  if(zoom.level===0){$('wireui').hidden=true;SP.className='rlist';SP.replaceChildren(...Object.entries(S.regions).map(([k,R])=>{const n=stepsDone(k,r),N=STEPS[k].length;const d=document.createElement('div'),b=document.createElement('button');b.className=n===N?'done':'';b.innerHTML=`<span>${R.name}</span><span>${n===N?'✓':n+' / '+N}</span>`;b.onclick=()=>goTo(1,k);d.append(b);d.style.margin='6px 0';return d}));return}
+  const k=zoom.region,L=STEPS[k];if(zoom.step==null){const f=L.findIndex((_,i)=>!stepDone(k,i,r));zoom.step=f<0?L.length-1:f}
+  SP.className='';SP.replaceChildren(...L.map((st,i)=>{const ok=stepDone(k,i,r),open=i===zoom.step,d=document.createElement('div');d.className='step'+(ok?' ok':'')+(open?' open':'');
+   const b=document.createElement('button');b.innerHTML=`<span class="n">${ok?'✓':i+1}</span><span>${st.t}</span>`;b.onclick=()=>{zoom.step=open?-1:i;tasks()};d.append(b);
+   if(open){const inn=document.createElement('div');inn.className='in';inn.innerHTML=`<p>${st.do}</p><b>成功會看到</b><p>${st.ok}</p>${st.bad?`<b>不對的話</b><p class="badline">${st.bad}</p>`:''}`;
+    if(!st.wire){const lab=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.checked=!!stepChecks[k+i];cb.onchange=()=>{stepChecks[k+i]=cb.checked;try{localStorage.setItem('walle2-steps-v1',JSON.stringify(stepChecks))}catch{}if(cb.checked&&i<L.length-1)zoom.step=i+1;tasks()};lab.append(cb,'我看到了');inn.append(lab)}
+    d.append(inn)}return d}));
+  $('wireui').hidden=!(L[zoom.step]&&L[zoom.step].wire);
+  const G=[];for(const t of regionTasks(k,r)){if(t[2].startsWith('　')&&G.length)G[G.length-1].push(t);else G.push([t])}
+  $('tasks').className='';$('tasks').replaceChildren(...G.map(g=>{const li=document.createElement('li');li.textContent=g[0][2];if(g.every(t=>done(t,r)))li.className='ok';return li}));return}
+
+ $('tasks').replaceChildren(...effTasks(r).map(t=>{const li=document.createElement('li');li.textContent=t[2];if(done(t,r))li.className='ok';return li}))}
+function check(){const r=netRoot(true),T=effTasks(r),all=[...T,...(S.prewired||[])],out=[];
+ const ep=new Map(parent);const er=a=>{if(!ep.has(a))ep.set(a,a);while(ep.get(a)!==a)a=ep.get(a);return a};
+ for(const t of all)for(const a of ids(t[0]))for(const b of ids(t[1]))ep.set(er(a),er(b));
+ const inTask=new Set(all.flatMap(t=>[...ids(t[0]),...ids(t[1])]));
+ const forb=new Set((S.forbid||[]).flatMap(f=>ids(f[0])));const tagOf=id=>pins[id].type==='minibb'||forb.has(id)?null:inTask.has(id)?er(id):'X:'+id;
+ const touched=new Set();for(const w of wires){touched.add(w.a);touched.add(w.b)}
+ for(const [inst,pl] of Object.entries(plugs))if(pl.at&&!pl.flip)pl.at.forEach((pid,i)=>{touched.add(pid);touched.add(inst+':connector'+i)});
+ for(const [id,p] of Object.entries(pins))if(p.lead&&p.at){touched.add(id);touched.add(p.at)}
+ const nets=new Map();for(const id of touched){const t=tagOf(id);if(t==null)continue;const k=r(id);if(!nets.has(k))nets.set(k,new Map());nets.get(k).set(t,id)}
+ const netAll=new Map();for(const id of touched){const k=r(id);if(!netAll.has(k))netAll.set(k,[]);netAll.get(k).push(id)}
+ const isG=id=>/GND|gnd|−/.test(pins[id].name),isP=id=>/5V|VCC|VIN|3V3|PWRIN|5\.0V|\+|vcc/.test(pins[id].name);
+ const flipped=new Set(Object.entries(plugs).filter(([k,pl])=>pl.at&&pl.flip).map(([k])=>k));
+ let capRev=false;{const cp=pins['cap:connector1'],cm=pins['cap:connector0'];if(cp&&cm&&cp.at&&cm.at){const g=id=>/GND|−|-$/.test(pins[id].name)||pins[id].cid==='connector12',pp=id=>/V\+|5\.0V|\+/.test(pins[id].name)||pins[id].cid==='connector11';capRev=g(cp.at)&&pp(cm.at)}}
+ for(const [nk,m] of nets)if(m.size>1){if(capRev&&(netAll.get(nk)||[]).some(id=>pins[id].type==='cap'))continue;const v=[...m.values()],A=netAll.get(nk)||v;const short=v.some(isG)&&v.some(isP);
+  const bat12=A.some(id=>id==='bat:+'||(pins[id].type==='block'&&pins[id].name==='+')),v12=bat12&&A.find(id=>id==='bat:+'||pins[id].type==='block'),
+   ok12=id=>id==='bat:+'||pins[id].type==='block'||(pins[id].type==='psu'&&pins[id].name==='IN+')||(pins[id].type==='bts'&&pins[id].name==='B+'),
+   five=A.some(id=>id==='py:OUT+'||id==='m5:OUT+'),io33=A.filter(id=>(pins[id].type==='esp'&&pins[id].name!=='5V')||pins[id].type==='inmp441'),rev=v.some(id=>pins[id].type==='psu'&&(/\+/.test(pins[id].name)?v.some(x=>x!==id&&isG(x)):v.some(x=>x!==id&&isP(x))));
+  const psuShort=A.some(id=>pins[id].type==='psu'&&/−/.test(pins[id].name)&&A.some(x=>pins[x].type==='psu'&&/\+/.test(pins[x].name)&&pins[x].inst===pins[id].inst&&pins[x].name.slice(0,-1)===pins[id].name.slice(0,-1)));
+  const motShort=A.filter(id=>pins[id].type==='motor'||/^M[+−]$/.test(pins[id].name)).length>1&&(A.some(id=>pins[id].name==='M+'||pins[id].name==='端子 1')&&A.some(id=>pins[id].name==='M−'||pins[id].name==='端子 2'));
+  if(psuShort){out.push(`<div class="bad">短路：電源的正極和負極接在一起（${v.filter(x=>pins[x].type==='psu').map(label).join('、')}）。一通電就短路，先拔掉。</div>`);continue}
+  if(motShort){out.push(`<div class="bad">短路：馬達兩端（M+ 和 M−）被接在一起。驅動板一出力就短路，先拔掉那條線。</div>`);continue}
+  if(bat12&&A.some(id=>!ok12(id)&&pins[id].type!=='minibb'))out.push(`<div class="bad">危險：12V 接到了 ${A.filter(id=>!ok12(id)&&pins[id].type!=='minibb').map(label).join('、')}。12V 只能進驅動板 B+ 和兩個降壓模組的 IN+，接到其他地方通電會直接燒掉。</div>`);
+  else if(five&&io33.length)out.push(`<div class="bad">危險：5V 接到了 ${io33.map(label).join('、')}。ESP32 除了 5V 腳以外、還有麥克風，都只能接 3.3V，通電會燒掉。</div>`);
+  else if(rev)out.push(`<div class="bad">電源接反：${v.map(label).join(' 和 ')}。紅/黃是 +，黑是 −。通電前先改。</div>`);
+  else out.push(`<div class="bad">${short?'短路':'接錯'}：${v.map(label).join(' 和 ')} 接在一起了。${short?'通電會燒東西，先拔掉。':''}</div>`)}
+ for(const [inst,pl] of Object.entries(plugs))if(pl.at&&pl.flip)out.push(`<div class="bad">舵機 ${inst.slice(1)} 插反：棕線要在板邊的 GND 排，橘線在最內側 PWM 排。</div>`);
+ for(const [id,p] of Object.entries(pins))if(p.lead&&p.lead.term&&p.at&&!isTerm(p.at))out.push(`<div class="bad">${label(id)} 插在 ${label(p.at)}：這條是電池或舵機的大電流線，要鎖在螺絲端子上，不能插麵包板或排針。</div>`);
+ for(const [id,p] of Object.entries(pins))if(p.type==='psu'&&p.name==='OUT+'&&p.inst==='m5'&&p.at&&isTerm(p.at))out.push(`<div class="bad">mini560 的 5V 鎖進了 ${label(p.at)}：它是給 ESP32 和擴大機用的，插麵包板 5V 那一排。</div>`);
+ if(capRev)out.push('<div class="bad">電容接反：長腳（+）要在 V+，短腳（−，灰色帶那側）要在 GND。電解電容接反通電會鼓起來甚至爆開。</div>');
+ const term=isTerm;
+ const thin=id=>{const p=pins[id];return p&&(p.type==='minibb'||single(id))};
+ for(const w of wires){if(w.pre)continue;const [t,o]=term(w.a)?[w.a,w.b]:term(w.b)?[w.b,w.a]:[];if(t&&thin(o))out.push(`<div class="bad">${label(t)} 接到 ${label(o)}：螺絲端子走的是馬達或舵機的大電流，不能經過麵包板或排針。端子之間要用粗線直接連。</div>`)}
+ for(const [spec,msg] of S.forbid||[])if(ids(spec).some(id=>wires.some(w=>w.a===id||w.b===id)))out.push(`<div class="bad">${msg}</div>`);
+ const missing=T.filter(t=>!done(t,r)&&!flipped.has(t[0].split(':')[0]));
+ if(!out.length&&!missing.length)out.unshift('<div class="good">接線正確。照這張圖接實物：先接線，最後才插電源。</div>');
+ else if(missing.length)out.push(`<div>還缺 ${missing.length} 項：${missing.map(t=>t[2].trim()).join('；')}</div>`);
+ say(out.join(''));play(out.some(h=>/危險|短路|接反/.test(h))?'alert':out.some(h=>/class="good"/.test(h))?'happy':'no');return out}
+function say(h){$('result').innerHTML=h}
+function colorUI(){$('colors').replaceChildren(...COLORS.map(([c,n],i)=>{const b=document.createElement('button');b.style.background=c;b.title=n+'線';b.setAttribute('aria-label',n+'色杜邦線');b.setAttribute('aria-pressed',i===color);b.onclick=()=>{color=i;colorUI()};return b}))}
+function persist(){try{saved[S.id]={wires:wires.filter(w=>!w.pre),plugs:Object.fromEntries(Object.entries(plugs).map(([k,p])=>[k,{x:p.x,y:p.y,flip:p.flip}])),leads:Object.fromEntries(Object.entries(pins).filter(([k,p])=>p.lead).map(([k,p])=>[k,[p.x,p.y]]))};localStorage.setItem('walle2-bench-v1',JSON.stringify(saved))}catch{}}
+// ---------- stage loading ----------
+async function loadStage(i,fresh){S=STAGES[i];$('stage').value=i;$('ghost').setAttribute('d','');untip();history=[];try{localStorage.setItem('walle2-bench-stage',i)}catch{}pins={};reg={};parent=new Map();wires=[];plugs={};armed=null;$('parts').replaceChildren();$('regions').replaceChildren();zoom={level:0,region:null,part:null};document.body.classList.remove('lvl0');$('crumbs').replaceChildren();$('up').hidden=true;$('stage').hidden=!!S.regions;$('wireui').hidden=false;$('steps').replaceChildren();
+ $('title').textContent=S.title;$('intro').textContent=S.intro;$('note').textContent=NOTE;
+ for(const [inst,[type,x,y]] of Object.entries(S.parts))await loadPart(inst,type,x,y);
+ for(const [inst,[kind,x,y]] of Object.entries(S.supplies||{}))supply(inst,kind,x,y);
+ for(const [k,p] of Object.entries(pins))if(p.type==='bts'&&/^connector(8|9|10|11)$/.test(p.cid)){const t=el('text',{x:p.x,y:p.y+5.2,'text-anchor':'middle','font-size':2.6,'font-weight':700,fill:'#fff','pointer-events':'none','data-term':p.inst},$('parts'));t.textContent=p.name}
+ for(const [k,p] of Object.entries(pins))if(p.type==='bts'&&p.cid==='connector8'){const t=el('text',{x:p.x+2,y:p.y+8.4,'text-anchor':'end','font-size':1.8,fill:'#cfe','pointer-events':'none','data-term':p.inst},$('parts'));t.textContent='端子名稱印在板子背面'}
+ for(const inst of Object.keys(S.parts))if(S.parts[inst][0]==='servo'){const s=pins[inst+':connector1'];plugs[inst]={x:s.x-16,y:s.y+1,flip:false,at:null}}
+ for(const [a,b,c] of S.prewiredIds||[]){if(pins[a].lead){Object.assign(pins[a],{x:pins[b].x,y:pins[b].y,at:b})}else wires.push({a,b,c,pre:true})}
+ const st=!fresh&&saved[S.id];if(st){wires.push(...st.wires.filter(w=>pins[w.a]&&pins[w.b]));for(const [k,v] of Object.entries(st.plugs||{}))if(plugs[k]){Object.assign(plugs[k],v);snapPlug(plugs[k])}
+  for(const [k,[x,y]] of Object.entries(st.leads||{}))if(pins[k]){pins[k].x=x;pins[k].y=y;snapLead(pins[k])}}
+ if(S.regions){setupSystem(fresh);return}
+ fit();hots();render();say('接完按「檢查接線」。點線可以拔掉。')}
+
+// ---------- whole-system zoom: 整機 → 區域 → 板子 ----------
+const regionOf=inst=>Object.keys(S.regions||{}).find(k=>S.regions[k].insts.includes(inst));
+const taskRegion=t=>regionOf(t[1].split(':')[0]);
+const regionTasks=(k,r)=>effTasks(r).filter(t=>taskRegion(t)===k);
+const regionAll=k=>[...S.regions[k].insts,...(S.regions[k].shared||[])];
+function partBox(inst){const r=reg[inst];return {x:r.x+r.dx,y:r.y+r.dy,w:r.w,h:r.h}}
+function boxOf(insts,pad=4){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const i of insts){const b=partBox(i);x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+b.h)}return {x:x0-pad,y:y0-pad,w:x1-x0+2*pad,h:y1-y0+2*pad}}
+function explodeTargets(region){const t={};for(const i in reg)t[i]=[0,0];if(!region)return t;const ins=regionAll(region);
+ const B=boxOf(ins,0),cx=B.x+B.w/2,cy=B.y+B.h/2;for(const i of ins){const b=partBox(i),r=reg[i];const px=r.x+b.w/2,py=r.y+b.h/2;t[i]=[(px-cx)*.32,(py-cy)*.32]}return t}
+function setOffset(inst,dx,dy){const r=reg[inst],ddx=dx-r.dx,ddy=dy-r.dy;if(!ddx&&!ddy)return;r.dx=dx;r.dy=dy;
+ if(r.g)r.el.setAttribute('transform',`translate(${dx} ${dy})`);else{r.el.setAttribute('x',r.x+dx);r.el.setAttribute('y',r.y+dy)}
+ for(const p of Object.values(pins))if(p.inst===inst){if(p.lead){p.lead.from=[p.lead.bfrom[0]+dx,p.lead.bfrom[1]+dy];if(!p.at){p.x+=ddx;p.y+=ddy}}else if(p.bx!=null){p.x=p.bx+dx;p.y=p.by+dy}}
+ for(const l of Object.values(pins))if(l.lead&&l.at&&pins[l.at]){l.x=pins[l.at].x;l.y=pins[l.at].y}
+ if(plugs[inst]&&!plugs[inst].at){plugs[inst].x+=ddx;plugs[inst].y+=ddy}
+ for(const pl of Object.values(plugs))if(pl.at){const m=pins[pl.at[1]];const holes=plugHoles(pl);pl.x+=m.x-holes[1].x;pl.y+=m.y-holes[1].y}
+ for(const t of $('parts').querySelectorAll(`[data-term="${inst}"]`)){t.setAttribute('transform',`translate(${dx} ${dy})`)}}
+function viewFor(B){const r=$('bench').getBoundingClientRect(),m=6;const k=Math.min(r.width/(B.w+2*m),r.height/(B.h+2*m));return {k,x:B.x-m-(r.width/k-B.w-2*m)/2,y:B.y-m-(r.height/k-B.h-2*m)/2}}
+function goTo(level,region=null,part=null){untip();zoom={level,region,part,step:region===zoom.region?zoom.step:null};document.body.classList.toggle('lvl0',level===0);
+ const tgt=explodeTargets(region),from={};for(const i in reg)from[i]=[reg[i].dx,reg[i].dy];
+ // where the camera should end: computed with the target offsets applied
+ const save=Object.fromEntries(Object.keys(reg).map(i=>[i,[reg[i].dx,reg[i].dy]]));for(const i in reg){reg[i].dx=tgt[i][0];reg[i].dy=tgt[i][1]}
+ const B=level===0?boxOf(Object.keys(reg),8):level===1?boxOf(regionAll(region),8):boxOf([part],10);for(const i in reg){reg[i].dx=save[i][0];reg[i].dy=save[i][1]}
+ const V=viewFor(B),v0={...view},t0=performance.now(),D=matchMedia('(prefers-reduced-motion: reduce)').matches?0:520;
+ for(const i in reg)reg[i].el.classList.toggle('dim',!!region&&!regionAll(region).includes(i));
+ $('hots').replaceChildren();cancelAnimationFrame(tween);
+ const step=now=>{const u=D?1:Math.min(1,(now-t0)/D),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+  view.k=v0.k*Math.pow(V.k/v0.k,e);view.x=v0.x+(V.x-v0.x)*e;view.y=v0.y+(V.y-v0.y)*e;
+  for(const i in reg)setOffset(i,from[i][0]+(tgt[i][0]-from[i][0])*e,from[i][1]+(tgt[i][1]-from[i][1])*e);
+  animating=u<1;draw();render();drawRegions();if(u<1)tween=requestAnimationFrame(step);else{hots();crumbs();tasks()}};
+ tween=requestAnimationFrame(step);crumbs();tasks()}
+function up(){if(zoom.level===2)goTo(1,zoom.region);else if(zoom.level===1)goTo(0)}
+function regionDone(k,r){return regionTasks(k,r).every(t=>done(t,r))}
+function drawRegions(){const g=$('regions');g.replaceChildren();if(!S.regions)return;const r=netRoot();
+ for(const [k,R] of Object.entries(S.regions)){const B=boxOf(R.insts,5),T={length:STEPS[k].length},n=stepsDone(k,r),ok=n===T.length;
+  if(zoom.level>0){const B2=boxOf(regionAll(k),5);if(k===zoom.region)el('rect',{x:B2.x,y:B2.y,width:B2.w,height:B2.h,rx:3,fill:'none',stroke:ok?'#7cff9e':'#cfe','stroke-width':.35,'stroke-dasharray':ok?'none':'2 2','pointer-events':'none'},g);continue}
+  const rect=el('rect',{x:B.x,y:B.y,width:B.w,height:B.h,rx:4,class:'region'+(ok?' done':'')},g);rect.onclick=e=>{e.stopPropagation();goTo(1,k)};
+  rect.onpointerenter=rect.onpointermove=e=>tip(e,`${R.name}：步驟 ${n}/${T.length}，點一下拉近`);rect.onpointerleave=untip;
+  const fs=Math.min(6,Math.max(3.5,B.w/16)),t=el('text',{x:B.x+3,y:B.y+fs+1,'font-size':fs,class:'rlabel'},g);t.textContent=R.short;
+  const c=el('text',{x:B.x+3,y:B.y+fs*1.9+1,'font-size':fs*.62,class:'rcount'+(ok?' done':'')},g);c.textContent=ok?'完成 ✓':`步驟 ${n} / ${T.length}`}}
+function crumbs(){const C=$('crumbs');C.replaceChildren();if(!S.regions)return;const add=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;C.append(b)},sep=()=>{const s=document.createElement('span');s.textContent='›';C.append(s)};
+ add('整機',()=>goTo(0));if(zoom.region){sep();add(S.regions[zoom.region].short,()=>goTo(1,zoom.region))}if(zoom.part){sep();const s=document.createElement('span');s.style.color='#111';s.textContent=partName(zoom.part);C.append(s)}
+ $('up').hidden=zoom.level===0;$('title').textContent=zoom.part?partName(zoom.part):zoom.region?S.regions[zoom.region].name:'整機';
+ $('intro').textContent=zoom.level===0?S.intro:zoom.level===1?'點兩個接腳接一條線；雙擊一塊板子再拉近到接腳。':'接腳層：點兩個接腳接一條杜邦線。';
+ const ph=null;
+ let im=document.getElementById('partphoto');if(!im){im=document.createElement('img');im.id='partphoto';im.alt='你的零件照片';im.style.cssText='width:100%;border-radius:6px;margin:0 0 10px;display:none';$('intro').after(im)}
+ if(zoom.level===2&&ph){im.src='../guide-assets/'+ph+'.webp';im.style.display='block'}else im.style.display='none'}
+function partName(i){return ({esp:'ESP32-S3-CAM',bb:'麵包板',pca:'PCA9685',cap:'2200µF 電容',amp:'MAX98357 擴大機',spk:'喇叭',mic:'INMP441 麥克風',L:'左驅動板 BTS7960',R:'右驅動板 BTS7960',mL:'左馬達',mR:'右馬達',bat:'電池',blk:'分電端子',py:'PY-1205',m5:'mini560'})[i]||('舵機 '+i.slice(1))}
+function setupSystem(fresh){const st=!fresh&&saved[S.id];
+ if(st){wires.push(...st.wires.filter(w=>pins[w.a]&&pins[w.b]));for(const [k,v] of Object.entries(st.plugs||{}))if(plugs[k]){Object.assign(plugs[k],v);snapPlug(plugs[k])}
+  for(const [k,[x,y]] of Object.entries(st.leads||{}))if(pins[k]){pins[k].x=x;pins[k].y=y;snapLead(pins[k])}}
+ for(const [inst,r] of Object.entries(reg))if(!r.g)r.el.addEventListener('dblclick',e=>{if(zoom.level>=1){e.stopPropagation();goTo(2,zoom.region||regionOf(inst),inst)}});
+ Object.assign(view,viewFor(boxOf(Object.keys(reg),8)));draw();render();drawRegions();crumbs();tasks();
+ say('從「電源」那一區做起：點一個區域拉近，照右邊的步驟做。接好線的區域，電源線會出現流動的光。')}
+// ---------- 聲音：和 ESP32 同一套合成器（server/web/walle_engine.js） ----------
+const SND={on:true,eng:null,D:null,ctx:null,prev:null};
+(async()=>{try{const m=await import('../walle_engine.js');SND.D=await (await fetch('../walle_data.json')).json();SND.eng=m.createEngine(SND.D)}catch(e){console.warn('聲音引擎沒載入：請從專案根目錄用 http 伺服器開這一頁',e)}})();
+function play(name){if(!SND.on||!SND.eng)return;try{SND.ctx??=new AudioContext();const pcm=SND.eng.render(name,(Math.random()*1e9)|0),b=SND.ctx.createBuffer(1,pcm.length,SND.D.SR),ch=b.getChannelData(0);
+ for(let i=0;i<pcm.length;i++)ch[i]=pcm[i]/32768;const src=SND.ctx.createBufferSource();src.buffer=b;src.connect(SND.ctx.destination);src.start();
+ const sp=reg.spk;if(sp){sp.el.classList.add('talk');clearTimeout(play.t);play.t=setTimeout(()=>sp.el.classList.remove('talk'),pcm.length/SND.D.SR*1000)}}catch(e){console.warn(e)}}
+const REGION_SOUND={power:'boot',brain:'greet',servo:'servo',trackL:'tracks',trackR:'tracks',sound:'happy'};
+function regionSounds(r){if(!S.regions)return;const now=Object.fromEntries(Object.keys(S.regions).map(k=>[k,regionDone(k,r)]));
+ if(SND.prev)for(const k in now)if(now[k]&&!SND.prev[k]){play(REGION_SOUND[k]);break}SND.prev=now}
+$('snd').onclick=()=>{SND.on=!SND.on;$('snd').textContent='聲音 '+(SND.on?'開':'關');$('snd').setAttribute('aria-pressed',SND.on)};
+// ---------- input ----------
+const bench=$('bench');let pan=null;
+bench.addEventListener('wheel',e=>{e.preventDefault();const w=toWorld(e);view.k=Math.min(40,Math.max(2.5,view.k*(e.deltaY<0?1.15:1/1.15)));const b=bench.getBoundingClientRect();view.x=w.x-(e.clientX-b.left)/view.k;view.y=w.y-(e.clientY-b.top)/view.k;draw()},{passive:false});
+bench.addEventListener('pointerdown',e=>{e.preventDefault();if(drag||e.target.closest('.hot,.wire,.plug,.ferrule'))return;pan=[e.clientX,e.clientY,view.x,view.y];bench.classList.add('drag')});
+addEventListener('pointermove',e=>{const w=toWorld(e);
+ if(drag){drag.obj.x=w.x+drag.dx;drag.obj.y=w.y+drag.dy;drawLeads();return}
+ if(pan){view.x=pan[2]-(e.clientX-pan[0])/view.k;view.y=pan[3]-(e.clientY-pan[1])/view.k;draw()}
+ if(armed){$('ghost').setAttribute('d',path(pins[armed],w));$('ghost').setAttribute('stroke',COLORS[color][0])}});
+addEventListener('pointerup',()=>{if(drag){const o=drag.obj,still=Math.hypot(o.x-drag.x0,o.y-drag.y0)<.6;
+  if(still&&drag.at0){o.at=drag.at0;history.pop();const target=drag.inst?null:drag.at0;drag=null;if(target){pick(target);return}render();return}
+  drag.inst?snapPlug(o):snapLead(o);drag=null;render()}pan=null;bench.classList.remove('drag')});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(armed){armed=null;mark();$('ghost').setAttribute('d','')}else if(S.regions)up()}});
+$('up').onclick=up;
+$('check').onclick=check;$('undo').onclick=undo;$('clear').onclick=()=>loadStage(STAGES.indexOf(S),true);
+$('stage').onchange=e=>loadStage(+e.target.value);
+(async()=>{P=await (await fetch('parts.json')).json();try{saved=JSON.parse(localStorage.getItem('walle2-bench-v1'))||{}}catch{}
+ grid();colorUI();$('stage').replaceChildren(...STAGES.map((s,i)=>new Option(s.title,i)));
+ await loadStage(0);
+ window.__bench={play,get snd(){return SND},pick,snapPlug,snapLead,render,get pins(){return pins},get wires(){return wires},get plugs(){return plugs},view,load:loadStage,loadSys:()=>loadStage(STAGES.indexOf(SYSTEM)),check,goTo,get zoom(){return zoom}};})();
+</script>
+</body></html>

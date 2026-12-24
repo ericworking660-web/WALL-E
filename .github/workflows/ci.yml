@@ -1,0 +1,47 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install platformio
+      - name: Build ESP8266 sensor
+        working-directory: firmware/esp8266_sensor
+        run: cp secrets.example.h secrets.h && pio run
+      - name: Build WALL-E body (ESP32-S3)
+        working-directory: firmware/walle_body
+        run: cp secrets.example.h secrets.h && pio run
+      - name: Render sound previews on the PC
+        working-directory: tools/sound_preview
+        run: |
+          mkdir -p out
+          g++ -O2 -Wall -Werror -I../../firmware/walle_body render.cpp -o render && ./render out
+          g++ -O2 -Wall -Werror -I../../firmware/walle_body timeline.cpp -o timeline && ./timeline out
+      - name: Browser engine matches ESP32 engine
+        run: |
+          g++ -O2 -I../../firmware/walle_body export_json.cpp -o export && ./export > /tmp/data.json
+          diff /tmp/data.json ../../web/walle_data.json || (echo "walle_data.json 過期：重新執行 export_json" && exit 1)
+          node verify_js.mjs out
+        working-directory: tools/sound_preview
+      - uses: actions/upload-artifact@v4
+        with: {name: sound-previews, path: tools/sound_preview/out/*.wav}
+
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP syntax
+        run: for f in server/web/*.php tools/*.php; do php -l "$f"; done
+      - name: Start stack
+        run: cp .env.example .env && docker compose up -d --build
+      - name: Smoke test (simulator → MQTT → MySQL → web)
+        run: |
+          timeout 20 docker compose run --rm -T subscriber php /tools/simulate_sensor.php || true
+          curl -fsS -X POST "http://localhost:8080/publish_light.php?cmd=1"
+          sleep 2
+          curl -fsS "http://localhost:8080/light_status.php" | python3 -c "import json,sys; j=json.load(sys.stdin); assert j['series'], 'no sensor rows'; print(len(j['series']), 'rows')"
+      - if: always()
+        run: docker compose logs --tail=50

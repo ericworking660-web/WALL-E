@@ -1,0 +1,5 @@
+# 建置 web 映像時只需要 server/web 和 web
+*
+!server/web/
+!web/
+server/web/vendor/

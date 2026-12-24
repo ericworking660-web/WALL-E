@@ -1,0 +1,7 @@
+{
+  "name": "fake-walle",
+  "private": true,
+  "type": "module",
+  "description": "沒有實機時的假 WALL-E：跑和 ESP32 相同的動作引擎，照韌體的 MQTT 主題收指令、回報姿勢",
+  "dependencies": { "mqtt": "^5.18.0" }
+}
