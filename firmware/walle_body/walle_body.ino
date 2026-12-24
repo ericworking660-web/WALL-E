@@ -11,6 +11,8 @@
 //   walle/cmd/pose    7 個 0–100 的數字，逗號分隔（head,neckTop,neckBot,eyeR,eyeL,armL,armR），-1 表示不動
 //   walle/cmd/drive   "左,右"（-100..100），或 f / b / l / r / s
 //   walle/cmd/idle    1 開、0 關
+//   walle/cmd/raw     "關節,微秒" 校正用：直接轉到某個脈寬（0 放鬆，release 全部交回）
+//   walle/cmd/cal     "關節,0的脈寬,100的脈寬" 存成新範圍（存在板子上，不用改程式）
 //   walle/cmd/enable  7 個 0/1：停用的關節放鬆不出力（例如 1110011 停用兩眼），存在板子上
 //   walle/heartbeat   遙控端每 0.3 秒送一次（內容不拘）
 //   walle/state       ← 每 2 秒回報狀態
@@ -65,6 +67,12 @@ void setEnabled(const char *mask) {
   char m[NS + 1]; for (int i = 0; i < NS; i++) m[i] = enabled[i] ? '1' : '0'; m[NS] = 0;
   prefs.putString("en", m);
   Serial.printf("啟用的關節：%s（順序 head,neckTop,neckBot,eyeR,eyeL,armL,armR）\n", m);
+}
+// 網頁校正：每個關節的 0/100 對應脈寬存在快閃記憶體（照通道存），重開機還在
+void saveCal() { prefs.putBytes("lo", US_LOW, sizeof US_LOW); prefs.putBytes("hi", US_HIGH, sizeof US_HIGH); }
+void loadCal() {
+  if (prefs.getBytesLength("lo") == sizeof US_LOW) prefs.getBytes("lo", US_LOW, sizeof US_LOW);
+  if (prefs.getBytesLength("hi") == sizeof US_HIGH) prefs.getBytes("hi", US_HIGH, sizeof US_HIGH);
 }
 void writeServo(int i) {
   int c = CH[i];
@@ -166,6 +174,19 @@ void onMessage(char *topic, byte *payload, unsigned int len) {
   else if (t == "walle/cmd/sound") playSound(msg);
   else if (t == "walle/cmd/idle") idleOn = msg[0] == '1';
   else if (t == "walle/cmd/enable") { setEnabled(msg); lastState = 0; }
+  else if (t == "walle/cmd/raw") {           // "關節,微秒"：校正時直接轉到某個脈寬；微秒 0 = 放鬆；"release" = 全部交回
+    if (!strcmp(msg, "release")) { memset(manualUs, 0, sizeof manualUs); return; }
+    int i, us; if (sscanf(msg, "%d,%d", &i, &us) == 2 && i >= 0 && i < NS) {
+      int c = CH[i]; anim = nullptr;
+      if (us <= 0) { manualUs[c] = -1; pca.setPWM(c, 0, 4096); }
+      else { manualUs[c] = constrain(us, 500, 2500); pca.writeMicroseconds(c, manualUs[c]); }
+    }
+  } else if (t == "walle/cmd/cal") {         // "關節,0 的脈寬,100 的脈寬"：存成新的範圍
+    int i, lo, hi; if (sscanf(msg, "%d,%d,%d", &i, &lo, &hi) == 3 && i >= 0 && i < NS) {
+      int c = CH[i]; US_LOW[c] = constrain(lo, 500, 2500); US_HIGH[c] = constrain(hi, 500, 2500); saveCal(); lastState = 0;
+      Serial.printf("校正 %s：0=%d µs，100=%d µs（已存）\n", SERVO_NAME[i], US_LOW[c], US_HIGH[c]);
+    }
+  }
   else if (t == "walle/cmd/pose") {
     anim = nullptr; char *p = msg;
     for (int i = 0; i < NS && p && *p; i++) {
@@ -212,7 +233,9 @@ void publishPose() {
 }
 
 void publishState() {
-  char s[220]; int n = snprintf(s, sizeof s, "{\"online\":true,\"pose\":[");
+  char s[400]; int n = snprintf(s, sizeof s, "{\"online\":true,\"cal\":[");
+  for (int i = 0; i < NS; i++) n += snprintf(s + n, sizeof s - n, "%s[%d,%d]", i ? "," : "", US_LOW[CH[i]], US_HIGH[CH[i]]);
+  n += snprintf(s + n, sizeof s - n, "],\"pose\":[");
   for (int i = 0; i < NS; i++) n += snprintf(s + n, sizeof s - n, "%s%d", i ? "," : "", (int)roundf(ax[i].pos));
   char en[NS + 1]; for (int i = 0; i < NS; i++) en[i] = enabled[i] ? '1' : '0'; en[NS] = 0;
   snprintf(s + n, sizeof s - n, "],\"drive\":[%d,%d],\"anim\":\"%s\",\"idle\":%d,\"en\":\"%s\",\"rssi\":%d}",
@@ -252,18 +275,23 @@ void serialCommands() {
 void setup() {
   Serial.begin(115200); delay(500);
   Serial.printf("\nWALL-E 開機（房間 %s，伺服器 %s:%d）\n", TOPIC_PREFIX, MQTT_HOST, MQTT_PORT);
-  Wire.begin(PIN_SDA, PIN_SCL);
+  Wire.begin(PIN_SDA, PIN_SCL); Wire.setTimeOut(50);
+  Wire.beginTransmission(0x40);
+  Serial.printf("1/4 PCA9685 %s\n", Wire.endTransmission() == 0 ? "有回應" : "沒回應（檢查 SDA=G21、SCL=G47、VCC、GND）");
   pca.begin(); pca.setOscillatorFrequency(27000000); pca.setPWMFreq(50);
-  prefs.begin("walle", false);
+  prefs.begin("walle", false); loadCal();
   { String m = prefs.getString("en", "1111111"); for (int i = 0; i < NS && i < (int)m.length(); i++) enabled[i] = m[i] != '0'; }
   for (int i = 0; i < NS; i++) { ax[i] = {REST[i], 0, REST[i]}; writeServo(i); delay(150); }   // 一顆一顆就位，避免同時啟動
 
+  Serial.println("2/4 舵機就位");
   for (int p : {PIN_L_FWD, PIN_L_REV, PIN_R_FWD, PIN_R_REV}) { ledcAttach(p, PWM_FREQ, PWM_BITS); ledcWrite(p, 0); }
 
+  Serial.println("3/4 履帶腳位設定好");
   i2s.setPins(PIN_BCLK, PIN_LRC, PIN_DOUT);
   if (!i2s.begin(I2S_MODE_STD, walle::SR, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO)) Serial.println("I2S 啟動失敗");
   xTaskCreatePinnedToCore(audioTask, "audio", 4096, nullptr, 2, nullptr, 0);
 
+  Serial.println("4/4 聲音啟動，開始連 Wi-Fi");
   WiFi.mode(WIFI_STA); WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   mqtt.setServer(MQTT_HOST, MQTT_PORT); mqtt.setCallback(onMessage); mqtt.setBufferSize(512);
   randomSeed(esp_random());

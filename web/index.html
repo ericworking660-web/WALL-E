@@ -64,6 +64,14 @@ summary{font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;padding
 .track .tgt{position:absolute;top:7px;width:2px;height:18px;background:var(--ink-2)}
 .track .pos{position:absolute;top:9px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--rust)}
 
+.jhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.jhead h2{margin:0}
+.jhead .sw{font-size:13px;padding:5px 10px}
+.crow{border-top:1px solid var(--line);padding:10px 0}.crow:first-child{border-top:0}
+.crow .ct{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.crow .ct b{font-size:15px}.crow .ct span{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.crow input[type=range]{width:100%;height:36px;accent-color:var(--rust);margin:4px 0}
+.crow .btns{display:flex;gap:6px;flex-wrap:wrap}.crow .btns button{flex:1;min-width:5.5em;padding:8px 6px;font-size:13px}
+.crow .us{font:700 18px/1 var(--font);font-variant-numeric:tabular-nums;color:var(--ink)}
 /* ---------- 紀錄 ---------- */
 .log{grid-area:log;padding:0}
 .log>details{margin:0}.log summary{padding:12px 14px}
@@ -117,8 +125,9 @@ summary{font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;padding
   </section>
 
   <section class="card joint" aria-labelledby="hJoint">
-    <h2 id="hJoint">關節</h2>
+    <div class="jhead"><h2 id="hJoint">關節</h2><button class="sw" id="calBtn" aria-pressed="false"><i></i>校正</button></div>
     <div id="servos"></div>
+    <div id="cal" hidden><p class="muted" style="margin:0 0 4px">拖到快頂到之前就停，按「設成 0／100 這端」記下來，會存在 WALL-E 上。</p></div>
   </section>
 
   <section class="card log">
@@ -202,6 +211,7 @@ bus.on('message', (topic, m) => {
     try {
       const j = JSON.parse(m); if (j.pose) live.pose = j.pose; if (j.drive) live.drive = j.drive;
       if (typeof j.idle === 'number') toggle($('idle'), !!j.idle);
+      if (Array.isArray(j.cal)) { cal = j.cal; calRows.forEach(r => r.show()); }
       if (typeof j.en === 'string') rows.forEach((x, k) => { x.en.checked = j.en[k] !== '0'; x.row.classList.toggle('off', !x.en.checked); });
     } catch {}
   } else if (topic === 'sensor/data' && !useDb) {
@@ -242,6 +252,32 @@ const rows = D.servos.map((s, i) => {
   en.onchange = () => { r.classList.toggle('off', !en.checked); pub('walle/cmd/enable', rows.map(x => x.en.checked ? 1 : 0).join('')); };
   return { pos: r.querySelector('.pos'), tgt: r.querySelector('.tgt'), num: r.querySelector('.num'), inp, en, row: r };
 });
+
+// ================= 校正（直接在網頁找每個關節的範圍，存在 WALL-E 上） =================
+let cal = D.servos.map(() => [1100, 1900]);
+const calRows = D.servos.map((sv, i) => {
+  const r = document.createElement('div'); r.className = 'crow';
+  r.innerHTML = `<div class="ct"><b>${ZH[sv.name]}</b><span class="rng"></span></div>
+    <div class="ct"><span></span><span class="us">1500 µs</span></div>
+    <input type="range" min="500" max="2500" step="10" value="1500" aria-label="${ZH[sv.name]} 脈寬">
+    <div class="btns"><button data-k="lo">設成 0 這端</button><button data-k="hi">設成 100 這端</button><button data-k="off">放鬆</button></div>`;
+  $('cal').append(r);
+  const inp = r.querySelector('input'), us = r.querySelector('.us'), rng = r.querySelector('.rng'); let last = 0;
+  const show = () => { rng.textContent = `0 = ${cal[i][0]} µs　100 = ${cal[i][1]} µs`; };
+  inp.oninput = () => { us.textContent = inp.value + ' µs'; if (performance.now() - last > 60) { last = performance.now(); pub('walle/cmd/raw', `${i},${inp.value}`); } };
+  inp.onchange = () => pub('walle/cmd/raw', `${i},${inp.value}`);
+  r.querySelector('[data-k=lo]').onclick = () => { cal[i][0] = +inp.value; pub('walle/cmd/cal', `${i},${cal[i][0]},${cal[i][1]}`); show(); };
+  r.querySelector('[data-k=hi]').onclick = () => { cal[i][1] = +inp.value; pub('walle/cmd/cal', `${i},${cal[i][0]},${cal[i][1]}`); show(); };
+  r.querySelector('[data-k=off]').onclick = () => pub('walle/cmd/raw', `${i},0`);
+  show();
+  return { show, inp, us };
+});
+$('calBtn').onclick = () => {
+  const on = !isOn($('calBtn')); toggle($('calBtn'), on);
+  $('cal').hidden = !on; $('servos').hidden = on;
+  if (on) calRows.forEach((r, i) => { const mid = Math.round((cal[i][0] + cal[i][1]) / 2 / 10) * 10; r.inp.value = mid; r.us.textContent = mid + ' µs'; });
+  else pub('walle/cmd/raw', 'release');
+};
 
 let joy = [0, 0], drive = [0, 0], lastDrive = 0;
 const stick = $('stick'), knob = $('knob');
