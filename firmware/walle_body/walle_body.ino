@@ -158,6 +158,10 @@ void onMessage(char *topic, byte *payload, unsigned int len) {
   String t = topic; if (t.startsWith(TOPIC_PREFIX)) t = t.substring(strlen(TOPIC_PREFIX)); lastCmd = millis();
   if (t == "walle/heartbeat") { lastHeartbeat = millis(); return; }
   Serial.printf("[%s] %s\n", topic, msg);
+  if (t.startsWith("walle/cmd/anim") || t.startsWith("walle/cmd/pose")) {   // 網頁要控制了：序列埠 u 指令抓住的通道自動放開
+    bool held = false; for (int c = 0; c < 16; c++) if (manualUs[c]) { manualUs[c] = 0; held = true; }
+    if (held) Serial.println("（序列埠手動控制已交回，網頁接手）");
+  }
   if (t == "walle/cmd/anim") startAnim(msg);
   else if (t == "walle/cmd/sound") playSound(msg);
   else if (t == "walle/cmd/idle") idleOn = msg[0] == '1';
@@ -183,7 +187,8 @@ void onMessage(char *topic, byte *payload, unsigned int len) {
 void keepConnected() {
   if (mqtt.connected() || millis() - lastTry < 5000) return;
   lastTry = millis();
-  if (WiFi.status() != WL_CONNECTED) return;
+  if (WiFi.status() != WL_CONNECTED) { Serial.printf("Wi-Fi 連線中…（%s，狀態 %d）\n", WIFI_SSID, (int)WiFi.status()); return; }
+  static bool shown = false; if (!shown) { shown = true; Serial.printf("Wi-Fi OK，IP %s\n", WiFi.localIP().toString().c_str()); }
   String id = "walle-body-" + String((uint32_t)ESP.getEfuseMac(), HEX);
   String willT = String(TOPIC_PREFIX) + "walle/state";
   if (mqtt.connect(id.c_str(), MQTT_USER[0] ? MQTT_USER : nullptr, MQTT_PASS[0] ? MQTT_PASS : nullptr, willT.c_str(), 0, true, "{\"online\":false}")) {
@@ -245,7 +250,8 @@ void serialCommands() {
 }
 
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(115200); delay(500);
+  Serial.printf("\nWALL-E 開機（房間 %s，伺服器 %s:%d）\n", TOPIC_PREFIX, MQTT_HOST, MQTT_PORT);
   Wire.begin(PIN_SDA, PIN_SCL);
   pca.begin(); pca.setOscillatorFrequency(27000000); pca.setPWMFreq(50);
   prefs.begin("walle", false);
