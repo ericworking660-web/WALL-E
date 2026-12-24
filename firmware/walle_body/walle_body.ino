@@ -13,10 +13,12 @@
 //   walle/cmd/idle    1 開、0 關
 //   walle/cmd/raw     "關節,微秒" 校正用：直接轉到某個脈寬（0 放鬆，release 全部交回）
 //   walle/cmd/cal     "關節,0的脈寬,100的脈寬" 存成新範圍（存在板子上，不用改程式）
+//   walle/cmd/volume  0–100 音量（存在板子上）
 //   walle/cmd/enable  7 個 0/1：停用的關節放鬆不出力（例如 1110011 停用兩眼），存在板子上
 //   walle/heartbeat   遙控端每 0.3 秒送一次（內容不拘）
 //   walle/state       ← 每 2 秒回報狀態
 //   walle/pose        ← 動作中每 0.1 秒：7 個位置,左履帶,右履帶,7 個目標（遙控器的數位分身用）
+//   sensor/data       感測頭的距離：有東西靠近會好奇、太近嚇一跳、人走了會失落（閒置時才反應）
 //   control           課堂主題：收到 b 時打招呼（和網頁「讓 WALL-E 叫一聲」相通）
 //
 // 接線（GOOUUU ESP32-S3-CAM，鏡頭以外還空著的腳）
@@ -85,6 +87,7 @@ void writeServo(int i) {
 I2SClass i2s;
 walle::Voice voice;
 volatile int soundRequest = -1;
+volatile int volume = 70;   // 0–100，網頁可調，存在板子上
 
 void audioTask(void *) {
   int16_t buf[256];
@@ -93,6 +96,7 @@ void audioTask(void *) {
     if (req >= 0) { soundRequest = -1; voice.start(req, esp_random()); }
     if (voice.playing()) {
       int n = voice.render(buf, 256);
+      int v = volume; for (int k = 0; k < n; k++) buf[k] = (int16_t)((int32_t)buf[k] * v / 100);
       i2s.write((uint8_t *)buf, n * 2);
     } else {
       vTaskDelay(pdMS_TO_TICKS(5));
@@ -161,9 +165,25 @@ void stepDrive(float dt) {
 WiFiClient net; PubSubClient mqtt(net);
 uint32_t lastTry = 0, lastState = 0;
 
+// ---------- 對感測頭有反應：有東西靠近會好奇，太近會嚇一跳（閒置時才反應，互動之間至少隔 6 秒） ----------
+float lastDist = -1; uint32_t lastReact = 0;
+void reactToSensor(const char *msg) {
+  const char *p = strstr(msg, "\"distance\":"); if (!p) return;
+  float d = atof(p + 11); if (d <= 0) return;
+  bool calm = idleOn && !anim && millis() - lastCmd > 3000 && millis() - lastReact > 6000;
+  if (calm && lastDist > 0) {
+    if (d < 20 && lastDist >= 20) { startAnim("startled"); lastReact = millis(); }
+    else if (d < 60 && lastDist >= 60) { startAnim("curious"); lastReact = millis(); }
+    else if (d > 100 && lastDist <= 60 && random(2)) { startAnim(random(2) ? "sad" : "rest"); lastReact = millis(); }   // 人走了
+  }
+  lastDist = d;
+}
+
 void onMessage(char *topic, byte *payload, unsigned int len) {
   char msg[96]; len = min(len, (unsigned)sizeof(msg) - 1); memcpy(msg, payload, len); msg[len] = 0;
-  String t = topic; if (t.startsWith(TOPIC_PREFIX)) t = t.substring(strlen(TOPIC_PREFIX)); lastCmd = millis();
+  String t = topic; if (t.startsWith(TOPIC_PREFIX)) t = t.substring(strlen(TOPIC_PREFIX));
+  if (t == "sensor/data") { reactToSensor(msg); return; }
+  lastCmd = millis();
   if (t == "walle/heartbeat") { lastHeartbeat = millis(); return; }
   Serial.printf("[%s] %s\n", topic, msg);
   if (t.startsWith("walle/cmd/anim") || t.startsWith("walle/cmd/pose")) {   // 網頁要控制了：序列埠 u 指令抓住的通道自動放開
@@ -173,6 +193,7 @@ void onMessage(char *topic, byte *payload, unsigned int len) {
   if (t == "walle/cmd/anim") startAnim(msg);
   else if (t == "walle/cmd/sound") playSound(msg);
   else if (t == "walle/cmd/idle") idleOn = msg[0] == '1';
+  else if (t == "walle/cmd/volume") { volume = constrain(atoi(msg), 0, 100); prefs.putUChar("vol", volume); lastState = 0; }
   else if (t == "walle/cmd/enable") { setEnabled(msg); lastState = 0; }
   else if (t == "walle/cmd/raw") {           // "關節,微秒"：校正時直接轉到某個脈寬；微秒 0 = 放鬆；"release" = 全部交回
     if (!strcmp(msg, "release")) { memset(manualUs, 0, sizeof manualUs); return; }
@@ -203,6 +224,7 @@ void onMessage(char *topic, byte *payload, unsigned int len) {
     else if (!strcmp(msg, "s")) setDrive(0, 0);
     else { float l = 0, r = 0; if (sscanf(msg, "%f,%f", &l, &r) == 2) setDrive(l, r); }
   } else if (t == "control" && msg[0] == 'b') startAnim("greet");
+
 }
 
 void keepConnected() {
@@ -213,7 +235,7 @@ void keepConnected() {
   String id = "walle-body-" + String((uint32_t)ESP.getEfuseMac(), HEX);
   String willT = String(TOPIC_PREFIX) + "walle/state";
   if (mqtt.connect(id.c_str(), MQTT_USER[0] ? MQTT_USER : nullptr, MQTT_PASS[0] ? MQTT_PASS : nullptr, willT.c_str(), 0, true, "{\"online\":false}")) {
-    mqtt.subscribe(TP("walle/cmd/#")); mqtt.subscribe(TP("walle/heartbeat")); mqtt.subscribe(TP("control"));
+    mqtt.subscribe(TP("walle/cmd/#")); mqtt.subscribe(TP("walle/heartbeat")); mqtt.subscribe(TP("control")); mqtt.subscribe(TP("sensor/data"));
     Serial.println("MQTT OK");
   } else Serial.printf("MQTT 失敗 rc=%d\n", mqtt.state());
 }
@@ -238,8 +260,8 @@ void publishState() {
   n += snprintf(s + n, sizeof s - n, "],\"pose\":[");
   for (int i = 0; i < NS; i++) n += snprintf(s + n, sizeof s - n, "%s%d", i ? "," : "", (int)roundf(ax[i].pos));
   char en[NS + 1]; for (int i = 0; i < NS; i++) en[i] = enabled[i] ? '1' : '0'; en[NS] = 0;
-  snprintf(s + n, sizeof s - n, "],\"drive\":[%d,%d],\"anim\":\"%s\",\"idle\":%d,\"en\":\"%s\",\"rssi\":%d}",
-           (int)driveNow[0], (int)driveNow[1], anim ? anim->name : "", idleOn, en, WiFi.RSSI());
+  snprintf(s + n, sizeof s - n, "],\"drive\":[%d,%d],\"anim\":\"%s\",\"idle\":%d,\"vol\":%d,\"en\":\"%s\",\"rssi\":%d}",
+           (int)driveNow[0], (int)driveNow[1], anim ? anim->name : "", idleOn, (int)volume, en, WiFi.RSSI());
   mqtt.publish(TP("walle/state"), s, true);
 }
 
@@ -279,7 +301,7 @@ void setup() {
   Wire.beginTransmission(0x40);
   Serial.printf("1/4 PCA9685 %s\n", Wire.endTransmission() == 0 ? "有回應" : "沒回應（檢查 SDA=G21、SCL=G47、VCC、GND）");
   pca.begin(); pca.setOscillatorFrequency(27000000); pca.setPWMFreq(50);
-  prefs.begin("walle", false); loadCal();
+  prefs.begin("walle", false); loadCal(); volume = prefs.getUChar("vol", 70);
   { String m = prefs.getString("en", "1111111"); for (int i = 0; i < NS && i < (int)m.length(); i++) enabled[i] = m[i] != '0'; }
   for (int i = 0; i < NS; i++) { ax[i] = {REST[i], 0, REST[i]}; writeServo(i); delay(150); }   // 一顆一顆就位，避免同時啟動
 

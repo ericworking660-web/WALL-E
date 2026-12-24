@@ -48,6 +48,12 @@ details{margin-top:12px}
 summary{font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;padding:4px 0}
 .sounds{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .sounds button{padding:6px 10px;font-size:13px;border-color:var(--line)}
+.talk{display:flex;align-items:center;gap:10px;margin-top:12px}
+.talk .btn{min-width:6em;justify-content:center}
+.talk .btn.on{background:var(--rust);color:#fff;border-color:var(--rust)}
+#heard{font-size:14px;min-height:1.2em}
+.vol{display:grid;grid-template-columns:auto minmax(0,1fr) 2.2em;gap:10px;align-items:center;margin-top:12px;font-size:13px;color:var(--ink-2)}
+.vol input{width:100%;height:32px;accent-color:var(--ink)}.vol b{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
 .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .opts .sw{font-size:13px;padding:6px 10px}
 
@@ -118,6 +124,11 @@ summary{font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;padding
     <h2 id="hAct">動作</h2>
     <div class="grid" id="anims"></div>
     <details id="sndBox"><summary>聲音</summary><div class="sounds" id="sounds"></div></details>
+    <div class="talk">
+      <button class="btn" id="talkBtn">說話</button>
+      <span id="heard" class="muted"></span>
+    </div>
+    <label class="vol"><span>音量</span><input type="range" id="vol" min="0" max="100" value="70"><b id="volN">70</b></label>
     <div class="opts">
       <button class="sw" id="idle" aria-pressed="true"><i></i>閒置小動作</button>
       <button class="sw" id="localSound" aria-pressed="false"><i></i>這台裝置也出聲</button>
@@ -211,6 +222,7 @@ bus.on('message', (topic, m) => {
     try {
       const j = JSON.parse(m); if (j.pose) live.pose = j.pose; if (j.drive) live.drive = j.drive;
       if (typeof j.idle === 'number') toggle($('idle'), !!j.idle);
+      if (typeof j.vol === 'number' && document.activeElement !== $('vol')) { $('vol').value = j.vol; $('volN').textContent = j.vol; }
       if (Array.isArray(j.cal)) { cal = j.cal; calRows.forEach(r => r.show()); }
       if (typeof j.en === 'string') rows.forEach((x, k) => { x.en.checked = j.en[k] !== '0'; x.row.classList.toggle('off', !x.en.checked); });
     } catch {}
@@ -237,6 +249,41 @@ for (const s of Object.keys(D.sounds)) {
   b.onclick = () => { pub('walle/cmd/sound', s); if (localOn()) playLocal(s); };
   $('sounds').append(b);
 }
+// ---------- 音量 ----------
+let lastVol = 0;
+$('vol').oninput = () => { $('volN').textContent = $('vol').value; if (performance.now() - lastVol > 120) { lastVol = performance.now(); pub('walle/cmd/volume', $('vol').value); } };
+$('vol').onchange = () => pub('walle/cmd/volume', $('vol').value);
+
+// ---------- 說話：瀏覽器聽懂一句話 → WALL-E 用動作和聲音回應 ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const INTENTS = [
+  [/你好|嗨|哈囉|hello|hi|早安|晚安/i, 'greet'],
+  [/開心|好棒|厲害|讚|喜歡|愛你|乖/, 'happy'],
+  [/難過|傷心|哭|對不起|再見|拜拜/, 'sad'],
+  [/不要|不行|搖頭|不是/, 'no'],
+  [/嚇|小心|哇|碰/, 'startled'],
+  [/休息|睡覺|回去|原位|停/, 'rest'],
+  [/看|什麼|你是誰|好奇|那是/, 'curious'],
+];
+const MOVES = [[/前進|過來|來這/, [50, 50]], [/後退|退後/, [-50, -50]], [/左轉|左邊/, [-45, 45]], [/右轉|右邊/, [45, -45]]];
+function respond(text) {
+  for (const [re, d] of MOVES) if (re.test(text)) { pub('walle/cmd/drive', d.join(',')); setTimeout(() => pub('walle/cmd/drive', '0,0'), 1200); pub('walle/cmd/sound', 'tracks'); return; }
+  const hit = INTENTS.find(([re]) => re.test(text)), a = hit ? hit[1] : 'curious';
+  pub('walle/cmd/anim', a); if (localOn()) sim.startAnim(a, onSimSound);
+}
+let rec = null;
+if (!SR) { $('talkBtn').disabled = true; $('heard').textContent = '這個瀏覽器不支援語音，請用 Chrome 或 Edge'; }
+$('talkBtn').onclick = () => {
+  if (!SR) return;
+  if (rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = 'zh-TW'; rec.interimResults = true; rec.maxAlternatives = 1;
+  $('talkBtn').classList.add('on'); $('talkBtn').textContent = '聽…'; $('heard').textContent = '';
+  rec.onresult = e => { const r = e.results[e.results.length - 1]; $('heard').textContent = r[0].transcript; if (r.isFinal) respond(r[0].transcript); };
+  rec.onerror = e => { $('heard').textContent = e.error === 'not-allowed' ? '要允許使用麥克風' : '沒聽清楚，再說一次'; };
+  rec.onend = () => { rec = null; $('talkBtn').classList.remove('on'); $('talkBtn').textContent = '說話'; };
+  rec.start();
+};
+
 $('idle').onclick = () => { const on = !isOn($('idle')); toggle($('idle'), on); pub('walle/cmd/idle', on ? 1 : 0); };
 $('localSound').onclick = () => toggle($('localSound'), !localOn());
 
