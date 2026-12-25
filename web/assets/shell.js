@@ -15,6 +15,9 @@ const NAV = [['manual', 'manual.html', '手動操控'], ['wiring', 'bench/', '�
 const top = document.createElement('header'); top.className = 'top';
 top.innerHTML = `<a class="mark" href="${new URL('./', ROOT)}">WALL-E</a><details class="tools"><summary>工具</summary><div id="toolsMenu">${NAV.map(([k, h, t]) => `<a href="${new URL(h, ROOT)}"${k === page ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div></details>`;
 const menu = top.querySelector('.tools');
+const isQuiet = () => { try { return localStorage.getItem('walle.quiet') === '1'; } catch { return false; } }; window.walleQuiet = isQuiet;
+const hush = document.createElement('button'), hushText = () => { hush.textContent = isQuiet() ? '聲音和震動：關' : '聲音和震動：開'; }; hushText(); top.querySelector('#toolsMenu').append(hush);
+hush.onclick = () => { try { localStorage.setItem('walle.quiet', isQuiet() ? '0' : '1'); } catch {} hushText(); };
 document.addEventListener('click', e => { if (menu.open && (!menu.contains(e.target) || e.target.closest('#toolsMenu'))) menu.open = false; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.open = false; });
 const rail = document.createElement('div'); rail.className = 'rail'; rail.setAttribute('aria-live', 'polite');
@@ -61,11 +64,12 @@ form.addEventListener('submit', e => {
 
 // ---------- 指示燈 ----------
 const set = (id, st, text) => { const el = document.getElementById(id); el.dataset.s = st; el.querySelector('b').textContent = text; };
-let robotSeen = 0, sensorSeen = 0, robotOnline = false;
+const started = Date.now(); let robotSeen = 0, sensorSeen = 0, robotOnline = false;
 function tick() {
   const label = { sim: '模擬', public: '公開伺服器', own: '自己的伺服器' }[bus.mode];
   set('lConn', bus.connected ? (bus.mode === 'sim' ? 'warn' : 'on') : 'bad', bus.connected ? label : '連不上');
   document.getElementById('lConn').title = bus.detail;
+  document.documentElement.classList.toggle('away', Date.now() - started > 6000 && !(bus.connected && robotOnline && Date.now() - robotSeen < 6000));   // 離線：光會退掉
   const r = robotOnline && Date.now() - robotSeen < 6000, sn = Date.now() - sensorSeen < 10000;
   set('lRobot', r ? 'on' : 'off', r ? '在線' : '未連線'); set('lSensor', sn ? 'on' : 'off', sn ? '在線' : '未連線');
   document.getElementById('lClock').textContent = new Date().toLocaleTimeString('zh-TW', { hour12: false });

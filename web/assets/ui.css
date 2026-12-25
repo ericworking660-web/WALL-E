@@ -130,3 +130,8 @@ body.shell.tool>aside :is(.text,#result,.step,.ser){background:rgba(255,250,236,
 body.shell.tool>aside .step>button{border:0;background:none}
 body.shell.tool #bench,body.shell.tool #view{box-shadow:inset 0 0 90px rgba(20,16,6,.45)}
 body.shell.tool #bench{background:radial-gradient(80% 90% at 85% -5%,rgba(255,196,92,.35),transparent 60%),var(--mat)}
+
+/* 手指點得到：至少 44px；避開瀏海和底部橫條 */
+.lamp.conn,.tools summary{min-height:44px}
+body.shell .top{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.away body.shell:not(.home)>main{filter:saturate(.35)}

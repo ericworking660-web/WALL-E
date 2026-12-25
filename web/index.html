@@ -7,19 +7,25 @@
 ::view-transition-old(root){z-index:2;animation:shut .42s cubic-bezier(.7,0,.25,1) both;box-shadow:0 10px 24px rgba(0,0,0,.35);border-bottom:12px solid;border-image:repeating-linear-gradient(-45deg,#23251f 0 14px,#e3a919 14px 28px) 12}
 ::view-transition-new(root){z-index:1;animation:none}
 </style>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WALL-E</title>
 <script type="module" src="assets/shell.js" data-page="home"></script>
 <style>
 body{min-height:100dvh;display:flex;flex-direction:column}
 main{flex:1;overflow:hidden;display:grid;grid-template-rows:minmax(150px,1fr) 240px minmax(110px,1fr);min-height:480px}
-#say{align-self:end;justify-self:center;max-width:16em;margin:0;padding:24px 20px 26px;text-align:center;text-wrap:balance;font:600 clamp(30px,6vw,56px)/1.25 var(--font)}
+#say{align-self:end;justify-self:center;max-width:16em;margin:0;padding:24px 20px 26px;text-align:center;text-wrap:balance;font:600 clamp(30px,6vw,56px)/1.25 var(--font);opacity:0;transition:opacity .7s}
+#say.on{opacity:1;transition-duration:.15s}
 .band{position:relative;display:grid;place-items:center}
 #pulse{position:absolute;left:0;top:-200px;width:100%;height:calc(100% + 400px);pointer-events:none}
 #wake{position:relative;width:148px;height:148px;border-radius:50%;border:0;background:var(--ink);color:var(--panel);font:600 20px/1 var(--font);cursor:pointer;box-shadow:0 0 0 12px var(--plate)}
-.quiet{align-self:end;display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:center;align-items:center;padding:16px;font-size:14px;color:var(--ink-2)}
-.quiet button{border:0;background:none;padding:12px 4px;color:inherit;font-size:14px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-#cam{position:fixed;right:16px;bottom:16px;width:min(26vw,190px);border-radius:4px;transform:scaleX(-1)}
+.quiet{align-self:end;display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:center;align-items:center;padding:16px 16px max(16px,env(safe-area-inset-bottom));font-size:14px;color:var(--ink-2)}
+.quiet button{border:0;background:none;min-height:44px;min-width:64px;padding:12px 8px;color:inherit;font-size:14px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#eye{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:min(26vw,190px);margin:0;border-radius:4px;overflow:hidden;background:#23251f}
+#eye video,#eye canvas{display:block;width:100%;transform:scaleX(-1)}#eye canvas{position:absolute;inset:0;height:calc(100% - 22px)}
+#eye figcaption{height:22px;font:500 12px/22px var(--font);color:#f2ede3;padding-left:20px;position:relative}
+#eye figcaption::before{content:"";position:absolute;left:7px;top:8px;width:7px;height:7px;border-radius:50%;background:#59d071}
+#blind{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 90px);display:grid;justify-items:center;gap:10px;text-align:center;padding:0 20px;pointer-events:none}#blind p{margin:0;max-width:26em}#blind button{pointer-events:auto;min-height:44px}
+.away body.home{background:#a5a197}.away.asleep body.home{background:#2b2a25}.away main::before{opacity:0}
 /* 睡著是夜裡，叫醒才有光 */
 body.home{transition:background-color 2.2s ease,color 2.2s ease;background:#e2d6bd}
 .asleep body.home{background:#2b2a25;color:#cbbfa5}
@@ -38,11 +44,12 @@ dialog.ai{border:0;border-radius:6px;padding:22px;max-width:440px;width:calc(100
 .ai p{font-size:14px;color:var(--ink-2);margin:12px 0}.ai menu{display:flex;gap:8px;justify-content:flex-end;padding:0;margin:0}.ai .go,.ai .go:hover{background:var(--ink);color:var(--panel)}
 </style>
 <main>
-  <p id="say" aria-live="polite"></p>
+  <p id="say" role="status"></p>
   <div class="band"><canvas id="pulse" aria-hidden="true"></canvas><button id="wake">叫醒他</button></div>
   <div class="quiet"><span id="note">會用到鏡頭和麥克風；聽懂說話時，聲音會經過瀏覽器的語音服務</span><button id="rest" hidden>讓他睡</button></div>
 </main>
-<video id="cam" muted playsinline hidden></video>
+<figure id="eye" hidden><video id="cam" muted playsinline></video><canvas id="lock" aria-hidden="true"></canvas><figcaption>鏡頭開著</figcaption></figure>
+<div id="blind" hidden><p>他閉著眼，也聽不到。</p><button class="btn" id="how">怎麼打開</button><p id="howto" hidden></p><button class="btn" id="again" hidden>重新整理</button></div>
 <dialog class="ai" id="ai" aria-labelledby="aiH"><form method="dialog">
   <h2 id="aiH">給他想像力</h2>
   <ol><li>打開 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>，按「Create API key」（有免費額度）。</li><li>貼在這裡：</li></ol>
@@ -66,16 +73,15 @@ const JOINTS = ['head', 'nod', 'neck', 'eyeR', 'eyeL', 'armL', 'armR'];
 const ctx = {}; let awake = false, run = 0, acting = false, actx, soundUntil = 0;
 
 // ---------- 身體 ----------
-const hist = [];
 bus.on('message', (t, m) => {
   try {
     if (t === 'sensor/data') { const j = JSON.parse(m); Object.assign(ctx, { distance: j.distance, temperature: j.temperature, humidity: j.humidity }); }
     else if (t === 'light') ctx.light = m.endsWith('1');
-    else if (t === 'walle/pose') { const v = m.split(',').map(Number); if (v.length >= 7) hist.push({ a: performance.now(), p: v.slice(0, 7) }); }
   } catch {}
 });
 const lens = Object.fromEntries(Object.entries(D.sounds).map(([k, v]) => [k, v.segs.reduce((a, g) => a + g[0], 0)]));
 function sound(name) {
+  if (window.walleQuiet?.()) return;
   bus.publish('walle/cmd/sound', name); puff(name === 'startled' ? 3 : 1); soundUntil = performance.now() + (lens[name] || 500) + 700;      // 這段時間不聽，免得被自己嚇到
   if (bus.mode !== 'sim') return;
   const pcm = E.render(name, (Math.random() * 1e9) | 0), b = actx.createBuffer(1, pcm.length, D.SR), c = b.getChannelData(0);
@@ -95,7 +101,8 @@ async function perform(frames) {
     }
   } finally { clearInterval(beat); if (moving) bus.publish('walle/cmd/drive', '0,0'); if (id === run) acting = false; }
 }
-const show = t => { if ($('say').textContent !== t) $('say').textContent = t; };
+let fade = 0;
+const show = t => { clearTimeout(fade); if ($('say').textContent !== t) $('say').textContent = t; $('say').classList.toggle('on', !!t); fade = setTimeout(() => $('say').classList.remove('on'), 2600 + t.length * 90); };   // 有事才出現，說完就退下
 
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0', MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const ARM = 6, WKEY = 'walle.waves';             // 右手
@@ -120,13 +127,50 @@ async function wave(curve, say, snd, delay) {   // 用你教的揮手動
   if (say) show(say); buzz(snd === 'greet' ? 'hello' : 'learn'); if (snd) sound(snd); me.t0 = performance.now();
 }
 function dropArm() { playing = null; following = false; if (held) { arm(HOME, true); letGo(); } }
-async function loadEyes() {                      // 看得懂手勢的模型，叫醒之後在背景下載；下載不到他照樣活著，只是學不了
+let loading = null;
+function loadEyes() { return loading ||= fetchEyes().then(() => { if (!det) loading = null; }); }
+async function fetchEyes() {                      // 看得懂手勢的模型，叫醒之後在背景下載；下載不到他照樣活著，只是學不了
   if (det) return;
   try {
     const { FilesetResolver, PoseLandmarker } = await import(MP + '/vision_bundle.mjs'), f = await FilesetResolver.forVisionTasks(MP + '/wasm');
-    const make = d => PoseLandmarker.createFromOptions(f, { baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 1 });
+    const make = d => PoseLandmarker.createFromOptions(f, { baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 4 });
     det = await make('GPU').catch(() => make('CPU'));
-  } catch (e) { console.warn(e); $('note').textContent = '手勢模型下載不到，他暫時學不了揮手'; }
+  } catch (e) { console.warn(e); if (awake) $('note').textContent = '眼睛沒對到焦，他暫時學不了揮手'; }
+}
+// 很多人入鏡時只認一個：先挑最近的，認定後跟著他；別人要明顯更近、維持 2 秒才換人
+let mate = null, rival = 0, cost = 0, seenFrames = 0;
+const size = p => Math.hypot(p[11].x - p[12].x, p[11].y - p[12].y), mid = p => [(p[11].x + p[12].x) / 2, (p[11].y + p[12].y) / 2];
+function choose(all, n) {
+  if (!all.length) { if (mate && n - mate.t > 1500) mate = null; return null; }
+  const big = all.reduce((a, b) => size(b) > size(a) ? b : a); let me = big;
+  if (mate) {
+    const near = all.map(p => { const [x, y] = mid(p); return [Math.hypot(x - mate.x, y - mate.y), p]; }).sort((a, b) => a[0] - b[0])[0];
+    if (near[0] < Math.max(60, mate.w * 1.2)) { me = near[1]; if (big !== me && size(big) > size(me) * 1.4) { rival ||= n; if (n - rival > 2000) { me = big; rival = 0; } } else rival = 0; }
+    else if (n - mate.t < 1500) return null;                      // 剛被擋住：先等一下，別急著換人
+  }
+  const [x, y] = mid(me); mate = { x, y, w: size(me), t: n }; return me;
+}
+function outline(p) {                                             // 在小畫面上框出他正在看的人
+  const c = $('lock'), v = $('cam'); if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; } const k = c.getContext('2d'); k.clearRect(0, 0, c.width, c.height); if (!p) return;
+  const w = Math.max(c.width / 16, size(p) * .62), x = p[0].x, y = p[0].y; k.strokeStyle = '#ffc83d'; k.lineWidth = c.width / 60; k.lineCap = 'round';
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { k.beginPath(); k.moveTo(x + a * w, y + b * w * .5); k.lineTo(x + a * w, y + b * w); k.lineTo(x + a * w * .5, y + b * w); k.stroke(); }
+}
+// 沒有鏡頭也能教：手指按著畫面左右揮，等於舉手揮
+let finger;
+const main = document.querySelector('main'), pt = e => ({ x: e.clientX / innerWidth });
+main.addEventListener('pointerdown', e => { if (awake && !media?.getVideoTracks().length && !e.target.closest('button')) { finger = pt(e); soul.s.seen = Date.now(); } });
+main.addEventListener('pointermove', e => { if (finger) { finger = pt(e); soul.s.seen = Date.now(); } });
+for (const k of ['pointerup', 'pointercancel']) main.addEventListener(k, () => { if (finger) finger = null; });
+function hand(f) {                                                // 把手指換成一隻舉起來的手臂
+  const q = (x, y) => ({ x, y, visibility: 1 }), p = Array.from({ length: 33 }, () => q(0, 0)), a = f ? (f.x - .5) * 2.6 : 0;
+  p[11] = q(80, 0); p[23] = q(80, 150); p[24] = q(0, 150); p[13] = q(90, 70); p[15] = q(90, 140);
+  p[14] = f ? q(-20, 0) : q(-10, 70); p[16] = f ? q(-20 + 70 * Math.sin(a), -70 * Math.cos(a)) : q(-10, 140); return p;
+}
+function lesson(o, n) {
+  yours.push([n, o.y]); if (playing) return;
+  if (o.follow) { if (!following) { following = true; run++; acting = false; soul.s.bored = 0; soul.s.tries = 0; } arm(o.y); }
+  else if (following) { following = false; arm(HOME, true); letGo(); }
+  if (o.learned) { keep(); aiUi(); following = false; wave(o.learned, '這樣？', 'wonder', 700); }
 }
 function watch() {
   if (!awake) return; requestAnimationFrame(watch); const n = performance.now(), v = $('cam');
@@ -135,14 +179,16 @@ function watch() {
     if (i >= c.length - 1) { arm(HOME, true); playing = null; letGo(); } else { arm(c[i] + (c[i + 1] - c[i]) * (k - i)); if (i !== playing.i) { playing.i = i; if (i > 1 && (c[i] - c[i - 1]) * (c[i + 1] - c[i]) < 0) buzz('turn'); } }   // 手擺到底就輕震一下
   }
   if (det && v.videoWidth && v.currentTime !== frameAt) {
-    frameAt = v.currentTime; const r = det.detectForVideo(v, n), p = r.landmarks[0]?.map(q => ({ x: q.x * v.videoWidth, y: q.y * v.videoHeight, visibility: q.visibility }));
-    const o = L.see(n, p); yours.push([n, o.y]); if (p) { soul.s.seen = Date.now(); body = n; }
-    if (!playing) {
-      if (o.follow) { if (!following) { following = true; run++; acting = false; soul.s.bored = 0; soul.s.tries = 0; } arm(o.y); }
-      else if (following) { following = false; arm(HOME, true); letGo(); }
-      if (o.learned) { keep(); aiUi(); following = false; wave(o.learned, '這樣？', 'wonder', 700); }
+    frameAt = v.currentTime; const c0 = performance.now(), found = det.detectForVideo(v, n); cost += (performance.now() - c0 - cost) * .1;
+    if (++seenFrames === 25 && cost > 30) det.setOptions({ numPoses: 1 });      // 跑不動就只認一個人，揮手才學得順
+    const p = choose(found.landmarks.map(l => l.map(q => ({ x: q.x * v.videoWidth, y: q.y * v.videoHeight, visibility: q.visibility }))), n); outline(p);
+    if (p) {
+      soul.s.seen = Date.now(); body = n; const x = p[0].x / v.videoWidth, y = p[0].y / v.videoHeight, l = soul.s.look;
+      if (Math.hypot(x - l.x, y - l.y) > .12) soul.s.nextLook = Math.min(soul.s.nextLook, Date.now());   // 你一移動，他馬上看過來
+      l.x = x; l.y = y;
     }
-  }
+    lesson(L.see(n, p), n);
+  } else if (finger !== undefined && !media?.getVideoTracks().length) lesson(L.see(n, hand(finger)), n);
   mine.push([n, armBusy() ? his : HOME]);
 }
 
@@ -159,10 +205,12 @@ function see() {
   q.motion = n / g.length; if (n) { q.x = sx / n / 47; q.y = sy / n / 35; }
   q.dark = mean < 28; prev = g; light = mean;
 }
+let heardN = 0; const room = [];
 function listenLevel() {
   q.loud = 0; if (!ear || performance.now() < soundUntil) { q.talking = false; talk = 0; return; }
   ear.getFloatTimeDomainData(buf); let e = 0; for (const v of buf) e += v * v; e = Math.sqrt(e / buf.length);
-  if (e < base * 2) base += (Math.max(.004, e) - base) * .03;                // 慢慢學會這個房間平常有多吵
+  if (heardN < 30) { room[heardN++] = e; if (heardN === 30) base = Math.max(.004, [...room].sort((a, b) => a - b)[15]); return; }   // 先聽 3 秒，記住這裡本來多吵
+  base += (Math.max(.004, e) - base) * (e < base * 2 ? .03 : .004);          // 之後慢慢跟著變；突然的巨響幾乎不影響
   q.loud = Math.min(1, e / Math.max(.18, base * 9));
   talk = Math.max(0, Math.min(1.2, talk + (e > base * 2.6 ? .1 : -.05))); q.talking = talk > .3;
 }
@@ -196,30 +244,40 @@ function live() {
   if (words) { const w = words; words = ''; if (key.get() || knows(w)) { soul.s.bored = 0; soul.s.tries = 0; soul.s.seen = n; ponder(w, true); } }
   if (body && performance.now() - body > 4000) { soul.s.seen = Math.min(soul.s.seen, n - 26000); body = 0; }   // 看得到人的時候，4 秒看不到就是走了
   const o = soul.tick(n, dt, q);
-  if (o.thought && !(o.arrived && L.learned.length)) show(o.thought);
+  if (o.thought && !['等人', '這是哪裡'].includes(o.thought) && !(o.arrived && L.learned.length)) show(o.thought);
   const yoursWave = o.arrived && L.pick();        // 你回來了：學過就用你的揮手打招呼
   if (yoursWave) wave(yoursWave, /回來|沒來/.test(o.thought) ? o.thought : '嗨', 'greet', 250);
   else if (o.frames && (o.interrupt || (!acting && !armBusy()))) { if (o.interrupt) { dropArm(); buzz('startle'); } perform(o.frames); }
-  else if (o.gaze && !acting && !armBusy()) pose(o.gaze);
+  else if (o.gaze && !acting && !armBusy()) {                  // 眼睛先到，頭再跟上
+    const { eyeR, eyeL, ...head } = o.gaze, id = run; if (eyeR == null) pose(o.gaze);
+    else { pose({ eyeR, eyeL }); setTimeout(() => { if (id === run && awake && !armBusy()) pose(head); }, 90); }
+  }
   if (o.wonder && key.get()) ponder(o.wonder, false);
 }
 $('wake').onclick = async () => {
   actx ??= new AudioContext(); actx.resume(); $('wake').disabled = true; $('note').textContent = '';
-  const ask = c => navigator.mediaDevices?.getUserMedia(c).catch(() => null), audio = { echoCancellation: true, noiseSuppression: false, autoGainControl: false };
-  media = await ask({ video: { width: 640 }, audio }) || await ask({ audio }) || await ask({ video: { width: 640 } }) || null;
-  if (media?.getVideoTracks().length) { $('cam').srcObject = media; $('cam').hidden = false; await $('cam').play().catch(() => {}); } else $('note').textContent = '他看不到，只能靠感測頭';
+  const audio = { echoCancellation: true, noiseSuppression: false, autoGainControl: false }; let denied = false;
+  const ask = async c => { if (denied) return null; try { return await navigator.mediaDevices.getUserMedia(c); } catch (e) { denied = e?.name === 'NotAllowedError'; return null; } };   // 被拒絕就不再追問
+  media = await ask({ video: { width: 640 }, audio }) || await ask({ video: { width: 640 } }) || await ask({ audio });
+  if (media?.getVideoTracks().length) { $('cam').srcObject = media; $('eye').hidden = false; await $('cam').play().catch(() => {}); }
+  $('blind').hidden = !!media; if (!media?.getVideoTracks().length) $('note').textContent = '按著畫面左右揮，也能教他揮手';
   if (media?.getAudioTracks().length) { ear = actx.createAnalyser(); ear.fftSize = 2048; buf = new Float32Array(2048); actx.createMediaStreamSource(media).connect(ear); }
   soul = createSoul({ saved: load(), save: v => { try { localStorage.setItem('walle.soul', JSON.stringify(v)); } catch {} } });
   document.documentElement.classList.remove('asleep'); awake = true; last = Date.now(); $('wake').hidden = true; $('wake').disabled = false; $('rest').hidden = false; bus.publish('walle/cmd/idle', 0);
   show('…'); await perform([{ ms: 700, head: 50, nod: 0, neck: 0, eyeR: 0, eyeL: 0, armL: 20, armR: 20 }, { ms: 600, eyeR: 45, sound: 'servo' }, { ms: 500, eyeR: 5 }, { ms: 900, eyeR: 40, eyeL: 40, nod: 30, sound: 'curious' }]);
-  hearWords(); if (media?.getVideoTracks().length) loadEyes(); watch(); if (awake) beatId = setInterval(live, 100);
+  hearWords(); if (media?.getVideoTracks().length) { if (!det) $('note').textContent = '眼睛還在對焦…'; loadEyes().then(() => { if (det) $('note').textContent = ''; }); } watch(); if (awake) beatId = setInterval(live, 100);
 };
 let beatId = 0;
 function rest() {
-  if (!awake) return; awake = false; document.documentElement.classList.add('asleep'); dropArm(); run++; acting = false; clearInterval(beatId); ears?.abort(); ears = null; media?.getTracks().forEach(t => t.stop()); media = null; ear = null; prev = null; $('cam').srcObject = null; $('cam').hidden = true;
+  if (!awake) return; awake = false; document.documentElement.classList.add('asleep'); dropArm(); run++; acting = false; clearInterval(beatId); ears?.abort(); ears = null; media?.getTracks().forEach(t => t.stop()); media = null; ear = null; prev = null; $('cam').srcObject = null; $('eye').hidden = true;
   bus.publish('walle/cmd/drive', '0,0'); pose({ head: 50, nod: 0, neck: 0, eyeR: 0, eyeL: 0, armL: 20, armR: 20 }); bus.publish('walle/cmd/idle', 1);
-  $('wake').hidden = false; $('rest').hidden = true; show('');
+  $('wake').hidden = false; $('rest').hidden = $('blind').hidden = true; $('note').textContent = ''; finger = undefined; mate = null; heardN = 0; show('');
 }
+$('how').onclick = () => {
+  const u = navigator.userAgent; $('howto').textContent = /Safari/.test(u) && !/Chrome|CriOS|Android/.test(u) ? '按網址列旁的選單，選「網站設定」，把相機和麥克風改成「允許」，再重新整理。' : '按網址左邊的圖示，把相機和麥克風改成「允許」，再重新整理。';
+  $('howto').hidden = $('again').hidden = false; $('how').hidden = true;
+};
+$('again').onclick = () => location.reload();
 $('rest').onclick = rest; addEventListener('pagehide', rest);
 addEventListener('keydown', e => { if (e.key === 'Escape' || (e.key === ' ' && awake && e.target === document.body)) rest(); });
 
@@ -238,31 +296,27 @@ $('aiOk').onclick = async () => {
 $('key').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('aiOk').click(); } };
 aiUi();
 
-// ---------- 背後的線：他全身 7 個關節最近 10 秒真正的動作 ----------
+// ---------- 畫面：平常只有光和灰塵；揮手的那一刻才畫出你的手和他的手 ----------
 const pc = $('pulse'), g = pc.getContext('2d'); let W = 0, H = 0;
 new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); W = pc.clientWidth; H = pc.clientHeight; pc.width = W * d; pc.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }).observe(pc);
-const BASE = [50, 20, 0, 30, 30, 40, 40];
 // 灰塵：平常慢慢飄，他一出聲就被震開
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, dust = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 1.8, vx: 0, vy: 0, k: Math.random() * 7 }));
 function puff(p) { for (const d of dust) { const dx = d.x - .5, dy = (d.y - .5) * .5, m = Math.hypot(dx, dy) + .08; d.vx += dx / m * .0035 * p / (m * 4); d.vy += dy / m * .006 * p / (m * 4); } }
 function drawDust(now) {
   g.fillStyle = document.documentElement.classList.contains('asleep') ? '#8f8362' : '#a8792a';
-  for (const d of dust) { if (!calm) { d.vx *= .95; d.vy *= .95; d.x = (d.x + d.vx + .00012 + Math.sin(now / 3000 + d.k) * .00012 + 1) % 1; d.y = (d.y + d.vy - .00018 + 1) % 1; } g.globalAlpha = .25 + .3 * Math.sin(now / 1400 + d.k) ** 2; g.beginPath(); g.arc(d.x * W, d.y * H, d.r, 0, 7); g.fill(); }
+  for (const d of dust) { if (!calm && awake && !document.documentElement.classList.contains('away')) { d.vx *= .95; d.vy *= .95; d.x = (d.x + d.vx + .00012 + Math.sin(now / 3000 + d.k) * .00012 + 1) % 1; d.y = (d.y + d.vy - .00018 + 1) % 1; } g.globalAlpha = .25 + .3 * Math.sin(now / 1400 + d.k) ** 2; g.beginPath(); g.arc(d.x * W, d.y * H, d.r, 0, 7); g.fill(); }
 }
 (function draw() {
-  const now = performance.now(), T = 10000; g.clearRect(0, 0, W, H); drawDust(now); const ink = getComputedStyle(pc).color, B = 240; while (hist.length > 2 && hist[1].a < now - T) hist.shift();
-  const L = hist.at(-1), pts = L ? [...hist, { ...L, a: now }] : [{ a: now - T, p: BASE }, { a: now, p: BASE }];
-  for (let i = 0; i < 7; i++) {
-    g.beginPath(); pts.forEach((r, k) => { const x = W * (1 - (now - r.a) / T), y = H / 2 + (i - 3) * 7 - (r.p[i] - BASE[i]) * B / 230; k ? g.lineTo(x, y) : (g.moveTo(-5, y), g.lineTo(x, y)); });
-    g.strokeStyle = ink; g.globalAlpha = .75; g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke();
-  }
+  const now = performance.now(), T = 10000; g.clearRect(0, 0, W, H); drawDust(now); const ink = getComputedStyle(pc).color, B = 240;
   while (yours.length > 2 && yours[1][0] < now - T) yours.shift(); while (mine.length > 2 && mine[1][0] < now - T) mine.shift();
   for (const [a, c, w] of [[mine, ink, 6], [yours, '#a8512a', 2.5]]) {       // 粗線：他的右手；紅線：你的手。只在有動作時出現
-    let pen = false; g.globalAlpha = 1; g.beginPath(); a.forEach(([t, v]) => { if (Math.abs(v - HOME) < 1) { pen = false; return; } const x = W * (1 - (now - t) / T), y = H / 2 + 21 - (v - HOME) * B / 150; pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; });
+    let pen = false; g.globalAlpha = 1; g.beginPath(); a.forEach(([t, v]) => { if (Math.abs(v - HOME) < 1) { pen = false; return; } const x = W * (1 - (now - t) / T), y = H / 2 + 40 - (v - HOME) * B / 105; pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; });
     g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.stroke();
   }
   requestAnimationFrame(draw);
 })();
 if (location.hash.startsWith('#p=')) location.replace('manual.html' + location.hash);   // 分享的動作譜在「手動」頁播放
 await ready;
+if (!navigator.connection?.saveData) loadEyes();   // 他還在睡的時候就先把眼睛準備好
+let wasAway = false; setInterval(() => { const a = document.documentElement.classList.contains('away'); if (wasAway && !a && awake) sound('curious'); wasAway = a; }, 500);
 </script>

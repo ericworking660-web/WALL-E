@@ -8,6 +8,7 @@ function tap() {
   sw.click();
 }
 export function buzz(kind) {
+  if (window.walleQuiet?.()) return;
   try {
     if (navigator.vibrate) navigator.vibrate(P[kind]);
     else if (canSwitch) for (const t of T[kind]) t ? setTimeout(tap, t) : tap();
