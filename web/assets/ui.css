@@ -96,3 +96,37 @@ body.shell.tool>.top,body.shell.tool>.rail{grid-column:1/-1}
 .conn-dlg .row{display:flex;gap:6px}
 .conn-dlg input:not([type=radio]){font:inherit;width:100%;margin-top:6px;padding:7px 8px;border:1px solid var(--line);border-radius:3px;background:#fff}
 .conn-dlg menu{display:flex;justify-content:flex-end;gap:8px;margin:14px 0 0;padding:0}
+
+/* ---------- 工具選單 ---------- */
+.tools{position:relative;margin-left:auto;display:flex}
+.tools summary{display:flex;align-items:center;padding:0 20px;min-width:44px;font-weight:600;color:#cfc9ba;cursor:pointer;list-style:none}
+.tools summary::-webkit-details-marker{display:none}
+.tools[open] summary{background:var(--yellow);color:var(--ink)}
+#toolsMenu{position:absolute;right:0;top:100%;z-index:50;min-width:180px;background:var(--ink);display:grid}
+#toolsMenu a,#toolsMenu button{display:block;padding:14px 20px;font:600 16px/1.2 var(--font);text-align:left;text-decoration:none;color:#f2ede3;background:none;border:0;border-top:1px solid #3a3d34;cursor:pointer}
+#toolsMenu a:hover,#toolsMenu button:hover{background:#2e3129}
+#toolsMenu a[aria-current=page]{color:var(--yellow)}
+@media (max-width:720px){.top{flex-wrap:nowrap}}
+/* 首頁：沒有外框，只剩他 */
+body.home .top{background:none;color:inherit}body.home .mark,body.home .tools:not([open]) summary{color:inherit}
+body.home .rail{background:none;border:0;padding-top:0}
+body.home #lSensor,body.home #lClock{display:none}
+
+/* ---------- 每一頁都在同一道光裡 ---------- */
+body.shell:not(.home){background:radial-gradient(90vw 70vh at 88% -8%,rgba(255,196,92,.6),transparent 65%) no-repeat fixed,#e2d6bd}
+body.shell .top{background:none;color:inherit;position:relative;z-index:20}
+body.shell .mark,body.shell .tools:not([open]) summary{color:inherit}
+body.shell .rail{background:none;border:0;padding-top:0}
+body.shell #lSensor,body.shell #lClock{display:none}
+body.shell.tool{font-family:var(--font)}
+body.shell.tool>.rail{padding-bottom:10px}
+body.shell.tool>aside{background:none;border-color:rgba(35,37,31,.18);font-family:var(--font)}
+body.shell.tool>aside button:not(.colors button){border-color:rgba(35,37,31,.35);border-radius:3px;background:rgba(255,250,236,.55)}
+body.shell.tool>aside button:hover:not(.colors button){background:#fffaec}
+body.shell.tool>aside button.primary,body.shell.tool>aside .steps button[aria-current=true]{background:var(--ink);color:#f2ede3;border-color:var(--ink)}
+body.shell.tool>aside #crumbs button{border:0;background:none;color:var(--rust)}
+body.shell.tool>aside .links a{color:var(--rust)}
+body.shell.tool>aside :is(.text,#result,.step,.ser){background:rgba(255,250,236,.55);border-color:rgba(35,37,31,.18);border-radius:3px}
+body.shell.tool>aside .step>button{border:0;background:none}
+body.shell.tool #bench,body.shell.tool #view{box-shadow:inset 0 0 90px rgba(20,16,6,.45)}
+body.shell.tool #bench{background:radial-gradient(80% 90% at 85% -5%,rgba(255,196,92,.35),transparent 60%),var(--mat)}

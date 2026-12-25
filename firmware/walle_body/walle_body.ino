@@ -183,8 +183,8 @@ void onMessage(char *topic, byte *payload, unsigned int len) {
   char msg[96]; len = min(len, (unsigned)sizeof(msg) - 1); memcpy(msg, payload, len); msg[len] = 0;
   String t = topic; if (t.startsWith(TOPIC_PREFIX)) t = t.substring(strlen(TOPIC_PREFIX));
   if (t == "sensor/data") { reactToSensor(msg); return; }
+  if (t == "walle/heartbeat") { lastHeartbeat = millis(); return; }   // 心跳不算操作：否則網頁開著時，閒置小動作和感測反應永遠不會發生
   lastCmd = millis();
-  if (t == "walle/heartbeat") { lastHeartbeat = millis(); return; }
   Serial.printf("[%s] %s\n", topic, msg);
   if (t.startsWith("walle/cmd/anim") || t.startsWith("walle/cmd/pose")) {   // 網頁要控制了：序列埠 u 指令抓住的通道自動放開
     bool held = false; for (int c = 0; c < 16; c++) if (manualUs[c]) { manualUs[c] = 0; held = true; }

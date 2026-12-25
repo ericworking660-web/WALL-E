@@ -14,8 +14,9 @@ const rnd = (a, b) => a + Math.floor(Math.random() * (b - a));
 c.on('connect', () => { console.log('已連上', url); c.subscribe(['walle/cmd/#', 'walle/heartbeat', 'control']); E.startAnim('boot', s => console.log('♪', s)); });
 c.on('error', e => console.log('MQTT 錯誤：', e.message));
 c.on('message', (t, b) => {
-  const m = b.toString(); lastCmd = Date.now();
+  const m = b.toString();
   if (t === 'walle/heartbeat') { lastHb = Date.now(); return; }
+  lastCmd = Date.now();   // 心跳不算操作
   console.log(t, m);
   if (t === 'walle/cmd/anim') E.startAnim(m, s => console.log('♪', s));
   else if (t === 'walle/cmd/sound') console.log('♪', m);

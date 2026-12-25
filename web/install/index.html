@@ -1,15 +1,21 @@
 <!doctype html>
 <html lang="zh-Hant">
 <meta charset="utf-8">
+<style>/* 換頁：鐵捲門往上捲。瀏覽器不支援時就是一般換頁 */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+@keyframes shut{to{transform:translateY(-100%)}}
+::view-transition-old(root){z-index:2;animation:shut .42s cubic-bezier(.7,0,.25,1) both;box-shadow:0 10px 24px rgba(0,0,0,.35);border-bottom:12px solid;border-image:repeating-linear-gradient(-45deg,#23251f 0 14px,#e3a919 14px 28px) 12}
+::view-transition-new(root){z-index:1;animation:none}
+</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>安裝</title>
 <script type="module" src="../assets/shell.js" data-page="install"></script>
 <style>
-:root{--ink:#11181c;--paper:#f6f4ee;--line:#d9d5c8}
+:root{--ink:#23251f;--paper:#ebe3d0;--line:#c9bd9f}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font:15px/1.5 system-ui,"Noto Sans TC",sans-serif;color:var(--ink)}
 body{display:grid;grid-template-columns:1fr 360px;height:100vh;overflow:hidden}
-#view{position:relative;background:#22302c;overflow:hidden}
+#view{position:relative;background:#2b2a25;overflow:hidden}
 #view canvas{display:block}
 .lbl{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:rgba(17,24,28,.85);color:#fff;font-size:12px;padding:2px 7px;border-radius:4px;white-space:nowrap}
 .lbl.cur{background:#e6b422;color:#111;font-weight:700}
@@ -22,7 +28,7 @@ h1{font-size:19px;margin:0 0 2px}
 .sub{font-size:13px;color:#555;margin:0 0 12px}
 .steps{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .steps button{text-align:left;padding:8px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer;font:inherit}
-.steps button[aria-current=true]{border-color:var(--ink);background:#11181c;color:#fff}
+.steps button[aria-current=true]{border-color:var(--ink);background:#23251f;color:#fff}
 .text{background:#fff;border:1px solid #ddd;border-radius:6px;padding:10px;margin-bottom:10px;font-size:14px}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}
 td{border-top:1px solid #e5e1d6;padding:4px 2px;vertical-align:top}
@@ -56,15 +62,15 @@ import { BODY, OPENINGS, KEEPOUT, PARTS, OUTSIDE, WIRES, STEPS, box, checkLayout
 const $ = id => document.getElementById(id);
 const view = $('view');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setClearColor(0x22302c);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setClearColor(0x2b2a25);
 view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
 const controls = new OrbitControls(camera, renderer.domElement);
 const C = BODY.min.map((v, i) => (v + BODY.max[i]) / 2), S = BODY.max.map((v, i) => v - BODY.min[i]);
 controls.target.set(C[0], C[1] + 10, C[2]);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x445544, 1.4));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(200, 400, 300); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x5a4a30, 1.4));
+const sun = new THREE.DirectionalLight(0xffdca0, 1.8); sun.position.set(200, 400, 300); scene.add(sun);
 
 // ---------- 機身：透明盒子 ----------
 const bodyBox = new THREE.Mesh(new THREE.BoxGeometry(...S), new THREE.MeshStandardMaterial({ color: 0xd9e6e2, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide }));
@@ -72,7 +78,7 @@ bodyBox.position.set(...C); scene.add(bodyBox);
 const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(...S)), new THREE.LineBasicMaterial({ color: 0xcfe0da }));
 edges.position.set(...C); scene.add(edges);
 // 地板（底板）淡淡的格線
-const grid = new THREE.GridHelper(S[0], 13, 0x5d7a72, 0x3d5550); grid.position.set(C[0], BODY.min[1] + 0.1, C[2]); grid.scale.z = S[2] / S[0]; scene.add(grid);
+const grid = new THREE.GridHelper(S[0], 13, 0x8f8362, 0x4d4838); grid.position.set(C[0], BODY.min[1] + 0.1, C[2]); grid.scale.z = S[2] / S[0]; scene.add(grid);
 
 // 開孔：畫在面板上的矩形
 const labels = [];

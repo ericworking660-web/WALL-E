@@ -1,12 +1,18 @@
 <!doctype html>
 <html lang="zh-Hant">
 <meta charset="utf-8">
+<style>/* 換頁：鐵捲門往上捲。瀏覽器不支援時就是一般換頁 */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+@keyframes shut{to{transform:translateY(-100%)}}
+::view-transition-old(root){z-index:2;animation:shut .42s cubic-bezier(.7,0,.25,1) both;box-shadow:0 10px 24px rgba(0,0,0,.35);border-bottom:12px solid;border-image:repeating-linear-gradient(-45deg,#23251f 0 14px,#e3a919 14px 28px) 12}
+::view-transition-new(root){z-index:1;animation:none}
+</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>接線</title>
 <script type="module" src="../assets/shell.js" data-page="wiring"></script>
 <style>
-:root{--mat:#2f5d50;--ink:#11181c;--paper:#f6f4ee}
+:root{--mat:#6f6449;--ink:#23251f;--paper:#ebe3d0}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font:15px/1.5 system-ui,"Noto Sans TC",sans-serif;color:var(--ink)}
 body{display:grid;grid-template-columns:1fr 350px;height:100vh;overflow:hidden}
@@ -32,16 +38,16 @@ li.ok::marker{content:"✓ "}
 .colors button[aria-pressed=true]{border-color:#111;outline:2px solid #fff;outline-offset:-4px}
 .row{display:flex;gap:8px;margin:8px 0}
 .row button{flex:1;padding:8px;border:1px solid #bbb;background:#fff;border-radius:6px;cursor:pointer;font:inherit}
-.row button.primary{background:#11181c;color:#fff;border-color:#11181c}
+.row button.primary{background:#23251f;color:#fff;border-color:#23251f}
 #result{margin-top:10px;padding:10px;border-radius:6px;background:#fff;border:1px solid #ddd;min-height:44px;font-size:14px}
 .bad{color:#b3261e}.good{color:#1d7a43;font-weight:600}.warn{color:#8a5a00}
 small.note{display:block;margin-top:12px;color:#777;font-size:12px}
-.scale{position:absolute;left:12px;bottom:10px;color:#cfe;font-size:12px}
-.region{fill:rgba(255,255,255,.035);stroke:#cfe;stroke-width:.5;stroke-dasharray:3 2;cursor:zoom-in}
+.scale{position:absolute;left:12px;bottom:10px;color:#f3e6c4;font-size:12px}
+.region{fill:rgba(255,255,255,.035);stroke:#f3e6c4;stroke-width:.5;stroke-dasharray:3 2;cursor:zoom-in}
 .region:hover{fill:rgba(255,255,255,.09)}
 .region.done{stroke:#7cff9e;stroke-dasharray:none;stroke-width:.9;filter:drop-shadow(0 0 2px #7cff9e)}
-.rlabel{font-weight:800;fill:#fff;pointer-events:none;paint-order:stroke;stroke:#163a30;stroke-width:1.2px}
-.rcount{fill:#cfe;pointer-events:none;paint-order:stroke;stroke:#163a30;stroke-width:1px}
+.rlabel{font-weight:800;fill:#fff;pointer-events:none;paint-order:stroke;stroke:#3d3626;stroke-width:1.2px}
+.rcount{fill:#f3e6c4;pointer-events:none;paint-order:stroke;stroke:#3d3626;stroke-width:1px}
 .rcount.done{fill:#7cff9e}
 .dim{opacity:.22;transition:opacity .35s}
 .lvl0 #hots{pointer-events:none}
@@ -61,7 +67,7 @@ small.note{display:block;margin-top:12px;color:#777;font-size:12px}
 .step>button{width:100%;text-align:left;border:0;background:none;padding:8px 10px;font:inherit;cursor:pointer;display:flex;gap:8px;align-items:center}
 .step>button .n{width:22px;height:22px;border-radius:50%;background:#e5e2d8;display:inline-grid;place-items:center;font-size:12px;font-weight:700;flex:none}
 .step.ok>button .n{background:#1d7a43;color:#fff}
-.step.open{border-color:#11181c}
+.step.open{border-color:#23251f}
 .step .in{padding:0 12px 10px 40px;font-size:14px}
 .step .in p{margin:4px 0}
 .step .in b{display:block;margin-top:6px;font-size:13px}
@@ -75,12 +81,12 @@ small.note{display:block;margin-top:12px;color:#777;font-size:12px}
 .ser{margin-top:8px;border:1px solid #ddd8cc;border-radius:6px;padding:8px;background:#fbfaf6}
 .serbar{display:flex;flex-wrap:wrap;gap:6px}
 .serbar button{padding:5px 8px;border:1px solid #bbb;border-radius:5px;background:#fff;cursor:pointer;font:inherit;font-size:13px}
-.serbar button:first-child{background:#11181c;color:#fff;border-color:#11181c}
+.serbar button:first-child{background:#23251f;color:#fff;border-color:#23251f}
 .serbar button:disabled{opacity:.45;cursor:default}
 .ev{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0;font-size:13px;color:#777}
 .ev .got{color:#1d7a43;font-weight:700}
 .sernote{font-size:12px;color:#777}
-.ser pre{margin:6px 0 0;background:#11181c;color:#cfe;padding:6px 8px;border-radius:4px;font-size:12px;max-height:7.5em;overflow:auto;white-space:pre-wrap}
+.ser pre{margin:6px 0 0;background:#23251f;color:#f3e6c4;padding:6px 8px;border-radius:4px;font-size:12px;max-height:7.5em;overflow:auto;white-space:pre-wrap}
 </style>
 <body class="tool">
 <div id="bench"><svg id="world" xmlns="http://www.w3.org/2000/svg"><g id="cam"><g id="grid"></g><g id="parts"></g><g id="wires"></g><g id="regions"></g><g id="hots"></g><g id="leads"></g><path id="ghost" class="wire" pointer-events="none" stroke-width="1.1" stroke-dasharray="1 .8" opacity=".8"/></g></svg>
@@ -287,9 +293,9 @@ function startDrag(e,obj,inst){e.stopPropagation();e.preventDefault();snap();con
 function flipPlug(pl){snap();pl.flip=!pl.flip;const was=pl.at;snapPlug(pl);if(was&&!pl.at)pl.flip=!pl.flip,snapPlug(pl);render()}
 function snapPlug(pl){pl.at=null;const holes=plugHoles(pl);const cand=Object.entries(pins).filter(([k,p])=>p.type==='pca');
  const hit=holes.map(q=>cand.find(([k,p])=>Math.hypot(p.x-q.x,p.y-q.y)<1.6));
- if(hit.every(Boolean)&&hit.every(h=>used(h[0])===0)){pl.x+=hit[1][1].x-holes[1].x;pl.y+=hit[1][1].y-holes[1].y;pl.at=hit.map(h=>h[0])}}
+ if(hit.every(Boolean)&&hit.every(h=>used(h[0])===0)){pl.x+=hit[1][1].x-holes[1].x;pl.y+=hit[1][1].y-holes[1].y;pl.at=hit.map(h=>h[0]);window.buzz?.('turn')}}
 function snapLead(p){p.at=null;let best=null,d=2.4;for(const [k,q] of Object.entries(pins)){if(q.lead||q.type==='servo')continue;const dd=Math.hypot(q.x-p.x,q.y-p.y);if(dd<d){d=dd;best=k}}
- if(best&&!(single(best)&&used(best))){p.x=pins[best].x;p.y=pins[best].y;p.at=best}}
+ if(best&&!(single(best)&&used(best))){p.x=pins[best].x;p.y=pins[best].y;p.at=best;window.buzz?.('turn')}}
 // ---------- nets & checking ----------
 function netRoot(skipFlipped){const par=new Map(parent);const r=a=>{if(!par.has(a))par.set(a,a);while(par.get(a)!==a)a=par.get(a);return a};const u=(a,b)=>par.set(r(a),r(b));
  for(const w of wires)u(w.a,w.b);for(const [inst,pl] of Object.entries(plugs))if(pl.at&&!(skipFlipped&&pl.flip))pl.at.forEach((pid,i)=>u(inst+':connector'+i,pid));
@@ -349,7 +355,7 @@ function check(){const r=netRoot(true),T=effTasks(r),all=[...T,...(S.prewired||[
  const missing=T.filter(t=>!done(t,r)&&!flipped.has(t[0].split(':')[0]));
  if(!out.length&&!missing.length)out.unshift('<div class="good">接線正確。照這張圖接實物：先接線，最後才插電源。</div>');
  else if(missing.length)out.push(`<div>還缺 ${missing.length} 項：${missing.map(t=>t[2].trim()).join('；')}</div>`);
- say(out.join(''));play(out.some(h=>/危險|短路|接反/.test(h))?'alert':out.some(h=>/class="good"/.test(h))?'happy':'no');return out}
+ say(out.join(''));if(out.some(h=>/危險|短路|接反/.test(h)))window.buzz?.('startle');play(out.some(h=>/危險|短路|接反/.test(h))?'alert':out.some(h=>/class="good"/.test(h))?'happy':'no');return out}
 function say(h){$('result').innerHTML=h}
 function colorUI(){$('colors').replaceChildren(...COLORS.map(([c,n],i)=>{const b=document.createElement('button');b.style.background=c;b.title=n+'線';b.setAttribute('aria-label',n+'色杜邦線');b.setAttribute('aria-pressed',i===color);b.onclick=()=>{color=i;colorUI()};return b}))}
 function persist(){try{saved[S.id]={wires:wires.filter(w=>!w.pre),plugs:Object.fromEntries(Object.entries(plugs).map(([k,p])=>[k,{x:p.x,y:p.y,flip:p.flip}])),leads:Object.fromEntries(Object.entries(pins).filter(([k,p])=>p.lead).map(([k,p])=>[k,[p.x,p.y]]))};localStorage.setItem('walle2-bench-v1',JSON.stringify(saved))}catch{}}
@@ -359,7 +365,7 @@ async function loadStage(i,fresh){S=STAGES[i];$('stage').value=i;$('ghost').setA
  for(const [inst,[type,x,y]] of Object.entries(S.parts))await loadPart(inst,type,x,y);
  for(const [inst,[kind,x,y]] of Object.entries(S.supplies||{}))supply(inst,kind,x,y);
  for(const [k,p] of Object.entries(pins))if(p.type==='bts'&&/^connector(8|9|10|11)$/.test(p.cid)){const t=el('text',{x:p.x,y:p.y+5.2,'text-anchor':'middle','font-size':2.6,'font-weight':700,fill:'#fff','pointer-events':'none','data-term':p.inst},$('parts'));t.textContent=p.name}
- for(const [k,p] of Object.entries(pins))if(p.type==='bts'&&p.cid==='connector8'){const t=el('text',{x:p.x+2,y:p.y+8.4,'text-anchor':'end','font-size':1.8,fill:'#cfe','pointer-events':'none','data-term':p.inst},$('parts'));t.textContent='端子名稱印在板子背面'}
+ for(const [k,p] of Object.entries(pins))if(p.type==='bts'&&p.cid==='connector8'){const t=el('text',{x:p.x+2,y:p.y+8.4,'text-anchor':'end','font-size':1.8,fill:'#f3e6c4','pointer-events':'none','data-term':p.inst},$('parts'));t.textContent='端子名稱印在板子背面'}
  for(const inst of Object.keys(S.parts))if(S.parts[inst][0]==='servo'){const s=pins[inst+':connector1'];plugs[inst]={x:s.x-16,y:s.y+1,flip:false,at:null}}
  for(const [a,b,c] of S.prewiredIds||[]){if(pins[a].lead){Object.assign(pins[a],{x:pins[b].x,y:pins[b].y,at:b})}else wires.push({a,b,c,pre:true})}
  const st=!fresh&&saved[S.id];if(st){wires.push(...st.wires.filter(w=>pins[w.a]&&pins[w.b]));for(const [k,v] of Object.entries(st.plugs||{}))if(plugs[k]){Object.assign(plugs[k],v);snapPlug(plugs[k])}
@@ -401,7 +407,7 @@ function up(){if(zoom.level===2)goTo(1,zoom.region);else if(zoom.level===1)goTo(
 function regionDone(k,r){return regionTasks(k,r).every(t=>done(t,r))}
 function drawRegions(){const g=$('regions');g.replaceChildren();if(!S.regions)return;const r=netRoot();
  for(const [k,R] of Object.entries(S.regions)){const B=boxOf(R.insts,5),T={length:STEPS[k].length},n=stepsDone(k,r),ok=n===T.length;
-  if(zoom.level>0){const B2=boxOf(regionAll(k),5);if(k===zoom.region)el('rect',{x:B2.x,y:B2.y,width:B2.w,height:B2.h,rx:3,fill:'none',stroke:ok?'#7cff9e':'#cfe','stroke-width':.35,'stroke-dasharray':ok?'none':'2 2','pointer-events':'none'},g);continue}
+  if(zoom.level>0){const B2=boxOf(regionAll(k),5);if(k===zoom.region)el('rect',{x:B2.x,y:B2.y,width:B2.w,height:B2.h,rx:3,fill:'none',stroke:ok?'#7cff9e':'#f3e6c4','stroke-width':.35,'stroke-dasharray':ok?'none':'2 2','pointer-events':'none'},g);continue}
   const rect=el('rect',{x:B.x,y:B.y,width:B.w,height:B.h,rx:4,class:'region'+(ok?' done':'')},g);rect.onclick=e=>{e.stopPropagation();goTo(1,k)};
   rect.onpointerenter=rect.onpointermove=e=>tip(e,`${R.name}：步驟 ${n}/${T.length}，點一下拉近`);rect.onpointerleave=untip;
   const fs=Math.min(6,Math.max(3.5,B.w/16)),t=el('text',{x:B.x+3,y:B.y+fs+1,'font-size':fs,class:'rlabel'},g);t.textContent=R.short;
@@ -428,7 +434,7 @@ function play(name){if(!SND.on||!SND.eng)return;try{SND.ctx??=new AudioContext()
  const sp=reg.spk;if(sp){sp.el.classList.add('talk');clearTimeout(play.t);play.t=setTimeout(()=>sp.el.classList.remove('talk'),pcm.length/SND.D.SR*1000)}}catch(e){console.warn(e)}}
 const REGION_SOUND={power:'boot',brain:'greet',servo:'servo',trackL:'tracks',trackR:'tracks',sound:'happy'};
 function regionSounds(r){if(!S.regions)return;const now=Object.fromEntries(Object.keys(S.regions).map(k=>[k,regionDone(k,r)]));
- if(SND.prev)for(const k in now)if(now[k]&&!SND.prev[k]){play(REGION_SOUND[k]);break}SND.prev=now}
+ if(SND.prev)for(const k in now)if(now[k]&&!SND.prev[k]){play(REGION_SOUND[k]);window.buzz?.('learn');break}SND.prev=now}
 $('snd').onclick=()=>{SND.on=!SND.on;$('snd').textContent='聲音 '+(SND.on?'開':'關');$('snd').setAttribute('aria-pressed',SND.on)};
 // ---------- input ----------
 const bench=$('bench');let pan=null;

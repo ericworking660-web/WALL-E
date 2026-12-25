@@ -1,383 +1,268 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" class="asleep">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>控制台</title>
-<script type="module" src="assets/shell.js" data-page="console"></script>
-<style>
-body{min-height:100vh}
-.console{max-width:1240px;margin:0 auto;padding:14px 16px 28px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.15fr);grid-template-areas:"stat stat stat" "move act joint" "log log log"}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0}
-.card h2{font-size:13px;font-weight:600;color:var(--ink-2);margin:0 0 10px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-
-/* ---------- 狀態列 ---------- */
-.stat{grid-area:stat;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:22px;align-items:center;padding:12px 16px}
-.dist{display:flex;align-items:baseline;gap:6px;min-width:7.5em}
-.dist b{font:700 44px/1 var(--font);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.dist span{color:var(--ink-2)}
-.stat.alert .dist b{color:var(--rust)}
-.stat .meter{height:30px;grid-auto-columns:1fr}
-.stat.alert .meter span.on{background:var(--rust)}
-.env{display:flex;gap:18px;white-space:nowrap}
-.env b{font:600 22px/1 var(--font);font-variant-numeric:tabular-nums}
-.env span{display:block;font-size:12px;color:var(--ink-2);margin-top:3px}
-.light{display:flex;gap:6px}
-.sw{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1.5px solid var(--ink);border-radius:999px;background:var(--panel);font-weight:600;cursor:pointer}
-.sw i{width:30px;height:18px;border-radius:9px;background:var(--led-off);position:relative;transition:background .15s}
-.sw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
-.sw[aria-pressed=true] i{background:var(--yellow)}.sw[aria-pressed=true] i::after{transform:translateX(12px)}
-
-/* ---------- 移動 ---------- */
-.move{grid-area:move;display:flex;flex-direction:column}
-#pad{flex:1;display:grid;place-items:center;padding:6px 0 12px}
-#stick{width:min(100%,250px);aspect-ratio:1;border-radius:50%;border:2px solid var(--ink);position:relative;touch-action:none;background:radial-gradient(circle,var(--plate) 0 29%,transparent 30%),repeating-radial-gradient(circle,transparent 0 23px,var(--plate-2) 24px 25px)}
-#knob{position:absolute;width:30%;aspect-ratio:1;border-radius:50%;background:var(--ink);left:35%;top:35%;transition:transform .12s;box-shadow:0 2px 0 rgba(0,0,0,.25)}
-#stick.active #knob{transition:none;background:var(--rust)}
-.tracks{display:grid;grid-template-columns:3.2em 1fr 2.4em;gap:6px 8px;align-items:center;font-size:13px;color:var(--ink-2)}
-.tracks .num{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
-.dm{height:8px;background:var(--plate-2);border-radius:4px;position:relative;overflow:hidden}
-.dm i{position:absolute;top:0;bottom:0;left:50%;background:var(--rust)}
-
-/* ---------- 動作 ---------- */
-.act{grid-area:act}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.grid button{padding:12px 4px}
-.act button:active{background:var(--yellow)}
-details{margin-top:12px}
-summary{font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;padding:4px 0}
-.sounds{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.sounds button{padding:6px 10px;font-size:13px;border-color:var(--line)}
-.talk{display:flex;align-items:center;gap:10px;margin-top:12px}
-.talk .btn{min-width:6em;justify-content:center}
-.talk .btn.on{background:var(--rust);color:#fff;border-color:var(--rust)}
-#heard{font-size:14px;min-height:1.2em}
-.vol{display:grid;grid-template-columns:auto minmax(0,1fr) 2.2em;gap:10px;align-items:center;margin-top:12px;font-size:13px;color:var(--ink-2)}
-.vol input{width:100%;height:32px;accent-color:var(--ink)}.vol b{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
-.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.opts .sw{font-size:13px;padding:6px 10px}
-
-/* ---------- 關節 ---------- */
-.joint{grid-area:joint}
-.servo{display:grid;grid-template-columns:22px 3.4em minmax(0,1fr) 2.2em;gap:8px;align-items:center;min-height:40px}
-.servo input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);margin:0}
-.servo .nm{font-size:14px}
-.servo .num{text-align:right;font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
-.servo.off .nm,.servo.off .num{opacity:.45}.servo.off .track{opacity:.3;pointer-events:none}
-.track{position:relative;height:32px}
-.track input{position:absolute;inset:0;width:100%;margin:0;opacity:0;cursor:pointer}
-.track .rail{position:absolute;left:0;right:0;top:14px;height:4px;background:var(--plate-2);border-radius:2px}
-.track .tgt{position:absolute;top:7px;width:2px;height:18px;background:var(--ink-2)}
-.track .pos{position:absolute;top:9px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--rust)}
-
-.jhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.jhead h2{margin:0}
-.jhead .sw{font-size:13px;padding:5px 10px}
-.crow{border-top:1px solid var(--line);padding:10px 0}.crow:first-child{border-top:0}
-.crow .ct{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.crow .ct b{font-size:15px}.crow .ct span{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
-.crow input[type=range]{width:100%;height:36px;accent-color:var(--rust);margin:4px 0}
-.crow .btns{display:flex;gap:6px;flex-wrap:wrap}.crow .btns button{flex:1;min-width:5.5em;padding:8px 6px;font-size:13px}
-.crow .us{font:700 18px/1 var(--font);font-variant-numeric:tabular-nums;color:var(--ink)}
-/* ---------- 紀錄 ---------- */
-.log{grid-area:log;padding:0}
-.log>details{margin:0}.log summary{padding:12px 14px}
-.logbody{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;padding:0 14px 14px}
-#chart{width:100%;height:150px;display:block;background:var(--plate);border-radius:4px}
-.alerts{list-style:none;margin:0;padding:0;font-size:14px;font-variant-numeric:tabular-nums}
-.alerts li{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line)}
-.alerts li:first-child{border-top:0}
-
-@media (max-width:900px){
-  .console{grid-template-columns:minmax(0,1fr);grid-template-areas:"stat" "move" "act" "joint" "log";padding:8px 8px 20px;gap:8px}
-  .stat{position:sticky;top:0;z-index:5;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 14px;padding:10px 12px;box-shadow:0 6px 10px -8px rgba(0,0,0,.35)}
-  .dist b{font-size:32px}.dist{min-width:5.6em}
-  .stat .meter{grid-column:1/-1;grid-row:2;height:10px}
-  .env{gap:12px}.env b{font-size:18px}
-  .light{grid-column:3;grid-row:1}
-  .light .sw{padding:6px 10px}
-  .light .sw span,.light #buzz span{display:none}
-  #stick{width:min(70vw,250px)}
-  .logbody{grid-template-columns:1fr}
-}
+<style>/* 換頁：鐵捲門往上捲。瀏覽器不支援時就是一般換頁 */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+@keyframes shut{to{transform:translateY(-100%)}}
+::view-transition-old(root){z-index:2;animation:shut .42s cubic-bezier(.7,0,.25,1) both;box-shadow:0 10px 24px rgba(0,0,0,.35);border-bottom:12px solid;border-image:repeating-linear-gradient(-45deg,#23251f 0 14px,#e3a919 14px 28px) 12}
+::view-transition-new(root){z-index:1;animation:none}
 </style>
-<main class="console">
-  <section class="card stat" id="stat" aria-label="即時狀態">
-    <div class="dist"><b id="d">—</b><span>cm</span></div>
-    <div class="meter" id="meter" aria-hidden="true"></div>
-    <div class="env"><div><b id="t">—</b><span>°C</span></div><div><b id="h">—</b><span>%</span></div></div>
-    <div class="light">
-      <button class="sw" id="lightBtn" aria-pressed="false"><i></i>燈</button>
-      <button class="btn" id="buzz" aria-label="蜂鳴器叫一聲">叫一聲</button>
-    </div>
-  </section>
-
-  <section class="card move" aria-labelledby="hMove">
-    <h2 id="hMove">移動</h2>
-    <div id="pad"><div id="stick" role="application" aria-label="搖桿：按住往想去的方向拖"><div id="knob"></div></div></div>
-    <div class="tracks">
-      <span>左履帶</span><div class="dm"><i id="mL"></i></div><span class="num" id="tL">0</span>
-      <span>右履帶</span><div class="dm"><i id="mR"></i></div><span class="num" id="tR">0</span>
-    </div>
-  </section>
-
-  <section class="card act" aria-labelledby="hAct">
-    <h2 id="hAct">動作</h2>
-    <div class="grid" id="anims"></div>
-    <details id="sndBox"><summary>聲音</summary><div class="sounds" id="sounds"></div></details>
-    <div class="talk">
-      <button class="btn" id="talkBtn">說話</button>
-      <span id="heard" class="muted"></span>
-    </div>
-    <label class="vol"><span>音量</span><input type="range" id="vol" min="0" max="100" value="70"><b id="volN">70</b></label>
-    <div class="opts">
-      <button class="sw" id="idle" aria-pressed="true"><i></i>閒置小動作</button>
-      <button class="sw" id="localSound" aria-pressed="false"><i></i>這台裝置也出聲</button>
-    </div>
-  </section>
-
-  <section class="card joint" aria-labelledby="hJoint">
-    <div class="jhead"><h2 id="hJoint">關節</h2><button class="sw" id="calBtn" aria-pressed="false"><i></i>校正</button></div>
-    <div id="servos"></div>
-    <div id="cal" hidden><p class="muted" style="margin:0 0 4px">拖到快頂到之前就停，按「設成 0／100 這端」記下來，會存在 WALL-E 上。</p></div>
-  </section>
-
-  <section class="card log">
-    <details id="logBox"><summary>感測紀錄</summary>
-      <div class="logbody">
-        <svg id="chart" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="最近的距離變化"></svg>
-        <div><h2>太近（小於 20 cm）</h2><ul class="alerts" id="alerts"><li class="muted">沒有</li></ul></div>
-      </div>
-    </details>
-  </section>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WALL-E</title>
+<script type="module" src="assets/shell.js" data-page="home"></script>
+<style>
+body{min-height:100dvh;display:flex;flex-direction:column}
+main{flex:1;overflow:hidden;display:grid;grid-template-rows:minmax(150px,1fr) 240px minmax(110px,1fr);min-height:480px}
+#say{align-self:end;justify-self:center;max-width:16em;margin:0;padding:24px 20px 26px;text-align:center;text-wrap:balance;font:600 clamp(30px,6vw,56px)/1.25 var(--font)}
+.band{position:relative;display:grid;place-items:center}
+#pulse{position:absolute;left:0;top:-200px;width:100%;height:calc(100% + 400px);pointer-events:none}
+#wake{position:relative;width:148px;height:148px;border-radius:50%;border:0;background:var(--ink);color:var(--panel);font:600 20px/1 var(--font);cursor:pointer;box-shadow:0 0 0 12px var(--plate)}
+.quiet{align-self:end;display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:center;align-items:center;padding:16px;font-size:14px;color:var(--ink-2)}
+.quiet button{border:0;background:none;padding:12px 4px;color:inherit;font-size:14px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#cam{position:fixed;right:16px;bottom:16px;width:min(26vw,190px);border-radius:4px;transform:scaleX(-1)}
+/* 睡著是夜裡，叫醒才有光 */
+body.home{transition:background-color 2.2s ease,color 2.2s ease;background:#e2d6bd}
+.asleep body.home{background:#2b2a25;color:#cbbfa5}
+body.home .mark,body.home .rail,body.home .quiet,body.home .tools:not([open]) summary{color:inherit}
+body.home .lamp:not(.conn) b{color:inherit}
+#pulse{color:inherit}
+main::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:1;transition:opacity 2.6s ease;background:radial-gradient(120% 90% at 85% -10%,rgba(255,196,92,.55),transparent 60%)}
+.asleep main::before{opacity:0}
+#wake{box-shadow:none;transition:background-color .2s}.asleep #wake{background:var(--yellow);color:var(--ink)}
+main>*{position:relative}
+@media (prefers-reduced-motion:reduce){body.home,main::before{transition:none}}
+[hidden]{display:none!important}
+dialog.ai{border:0;border-radius:6px;padding:22px;max-width:440px;width:calc(100% - 32px);background:var(--panel);color:var(--ink)}
+.ai::backdrop{background:rgba(35,37,31,.55)}.ai h2{margin:0 0 12px;font-size:22px}.ai ol{margin:0 0 14px;padding-left:1.3em}.ai li{margin:6px 0}
+.ai input{width:100%;min-height:46px;padding:0 12px;font:inherit;border:1.5px solid var(--ink);border-radius:3px;background:#fff}
+.ai p{font-size:14px;color:var(--ink-2);margin:12px 0}.ai menu{display:flex;gap:8px;justify-content:flex-end;padding:0;margin:0}.ai .go,.ai .go:hover{background:var(--ink);color:var(--panel)}
+</style>
+<main>
+  <p id="say" aria-live="polite"></p>
+  <div class="band"><canvas id="pulse" aria-hidden="true"></canvas><button id="wake">叫醒他</button></div>
+  <div class="quiet"><span id="note">會用到鏡頭和麥克風；聽懂說話時，聲音會經過瀏覽器的語音服務</span><button id="rest" hidden>讓他睡</button></div>
 </main>
-
+<video id="cam" muted playsinline hidden></video>
+<dialog class="ai" id="ai" aria-labelledby="aiH"><form method="dialog">
+  <h2 id="aiH">給他想像力</h2>
+  <ol><li>打開 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>，按「Create API key」（有免費額度）。</li><li>貼在這裡：</li></ol>
+  <input id="key" type="password" autocomplete="off" aria-label="Gemini API 金鑰">
+  <p>金鑰只存在這個瀏覽器。你說的話，和他想看的時候拍的一張畫面，會送到 Google，免費額度的內容可能被用來改進他們的產品。</p>
+  <p id="aiMsg" role="status" style="color:var(--rust)"></p>
+  <menu><button class="btn" id="aiOff" value="off" type="button">關閉 AI</button><button class="btn" value="cancel">取消</button><button class="btn go" id="aiOk" type="button">開啟</button></menu>
+</form></dialog>
 <script type="module">
 import { createEngine } from './walle_engine.js';
 import { bus, ready } from './assets/bus.js';
-const D = await (await fetch('walle_data.json')).json();
-const sim = createEngine(D);
-const $ = id => document.getElementById(id);
-const ZH = {head:'轉頭',neckTop:'點頭',neckBot:'伸脖子',eyeR:'右眼',eyeL:'左眼',armL:'左手',armR:'右手'};
-const ANIM_ZH = {boot:'開機',greet:'打招呼',curious:'好奇',happy:'開心',sad:'難過',startled:'嚇一跳',no:'搖頭',rest:'回原位'};
-const SOUND_ZH = {curious:'欸？',wonder:'喔～',happy:'咿咿',sad:'嗚…',startled:'哇！',greet:'招呼',no:'嗯嗯',servo:'馬達',tracks:'履帶',boot:'開機音',alert:'嗶嗶'};
-const pub = (t, m) => bus.publish(t, m);
-const toggle = (el, on) => el.setAttribute('aria-pressed', on);
-const isOn = el => el.getAttribute('aria-pressed') === 'true';
+import { think, key, memory, testKey, knows } from './assets/mind.js';
+import { createSoul, load } from './assets/soul.js';
+import { buzz } from './assets/haptic.js';
+import { createLearner, HOME, STEP } from './assets/learn.js';
+const D = await (await fetch('walle_data.json')).json(), E = createEngine(D), $ = id => document.getElementById(id);
+while (!$('toolsMenu')) await new Promise(r => setTimeout(r, 20));
+for (const id of ['aiBtn', 'forget']) { const b = document.createElement('button'); b.id = id; $('toolsMenu').append(b); }   // 只跟他有關的選項
+// 只有首頁才有的選項，放進「工具」選單
+const JOINTS = ['head', 'nod', 'neck', 'eyeR', 'eyeL', 'armL', 'armR'];
+const ctx = {}; let awake = false, run = 0, acting = false, actx, soundUntil = 0;
 
-// ================= 狀態（感測頭） =================
-const TH = 20, SEG = 20;
-$('meter').innerHTML = '<span></span>'.repeat(SEG);
-let series = [], alerts = [], env = null, light = null, useDb = false;
-function renderStat() {
-  const last = series.at(-1), d = last && last.distance != null ? +last.distance : null, al = last && last.alert == 1;
-  $('d').textContent = d === null ? '—' : d.toFixed(0);
-  $('stat').classList.toggle('alert', !!al);
-  const lit = d === null ? 0 : Math.max(1, Math.min(SEG, Math.round(d / 200 * SEG)));
-  [...$('meter').children].forEach((s, i) => s.classList.toggle('on', i < lit));
-  $('t').textContent = env ? (+env.temperature).toFixed(1) : '—';
-  $('h').textContent = env ? (+env.humidity).toFixed(0) : '—';
-  toggle($('lightBtn'), light == 1);
-  if ($('logBox').open) renderLog();
-}
-function renderLog() {
-  $('alerts').innerHTML = alerts.length ? alerts.map(a => `<li><span>${String(a.created_at).slice(-8)}</span><span>${(+a.distance).toFixed(0)} cm</span></li>`).join('') : '<li class="muted">沒有</li>';
-  const pts = series.filter(r => r.distance != null), W = 600, H = 150, max = Math.max(120, ...pts.map(r => +r.distance));
-  const x = i => pts.length < 2 ? 0 : i * W / (pts.length - 1), y = v => H - (v / max) * (H - 12) - 6;
-  $('chart').innerHTML = `<rect x="0" y="${y(TH)}" width="${W}" height="${H - y(TH)}" fill="#8a4b2c" opacity=".12"/><line x1="0" x2="${W}" y1="${y(TH)}" y2="${y(TH)}" stroke="#8a4b2c" stroke-dasharray="6 5"/>` +
-    `<path d="${pts.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(+r.distance).toFixed(1)}`).join('')}" fill="none" stroke="#23251f" stroke-width="2.2" stroke-linejoin="round"/>`;
-}
-$('logBox').addEventListener('toggle', () => $('logBox').open && renderLog());
-async function control(cmd) {   // 自己的伺服器：走老師情境 網頁 → PHP → MQTT；其他方式直接送 MQTT
-  if (useDb) { try { await fetch('publish_light.php?cmd=' + cmd, { method: 'POST' }); return; } catch {} }
-  pub('control', cmd);
-}
-$('lightBtn').onclick = () => { const on = !isOn($('lightBtn')); toggle($('lightBtn'), on); control(on ? '1' : '0'); };
-$('buzz').onclick = () => control('b');
-async function poll() {
+// ---------- 身體 ----------
+const hist = [];
+bus.on('message', (t, m) => {
   try {
-    const j = await (await fetch('light_status.php?n=60', { cache: 'no-store' })).json();
-    series = j.series; alerts = j.alerts; env = j.env; light = j.light ? +j.light.status : null; renderStat();
+    if (t === 'sensor/data') { const j = JSON.parse(m); Object.assign(ctx, { distance: j.distance, temperature: j.temperature, humidity: j.humidity }); }
+    else if (t === 'light') ctx.light = m.endsWith('1');
+    else if (t === 'walle/pose') { const v = m.split(',').map(Number); if (v.length >= 7) hist.push({ a: performance.now(), p: v.slice(0, 7) }); }
   } catch {}
-}
-
-// ================= 遙控 =================
-const live = { pose: D.servos.map(s => s.rest), target: D.servos.map(s => s.rest), drive: [0, 0] };
-let actx;
-function playLocal(name) {
-  actx ??= new AudioContext();
-  const pcm = sim.render(name, (Math.random() * 1e9) | 0);
-  const buf = actx.createBuffer(1, pcm.length, D.SR), ch = buf.getChannelData(0);
-  for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
-  const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); src.start();
-}
-const localOn = () => isOn($('localSound'));
-const onSimSound = name => { if (localOn()) playLocal(name); };
-
-bus.on('message', (topic, m) => {
-  if (topic === 'walle/pose') {
-    const v = m.split(',').map(Number);
-    if (v.length >= 9) { live.pose = v.slice(0, 7); live.drive = v.slice(7, 9); }
-    if (v.length >= 16) live.target = v.slice(9, 16);
-  } else if (topic === 'walle/state') {
-    try {
-      const j = JSON.parse(m); if (j.pose) live.pose = j.pose; if (j.drive) live.drive = j.drive;
-      if (typeof j.idle === 'number') toggle($('idle'), !!j.idle);
-      if (typeof j.vol === 'number' && document.activeElement !== $('vol')) { $('vol').value = j.vol; $('volN').textContent = j.vol; }
-      if (Array.isArray(j.cal)) { cal = j.cal; calRows.forEach(r => r.show()); }
-      if (typeof j.en === 'string') rows.forEach((x, k) => { x.en.checked = j.en[k] !== '0'; x.row.classList.toggle('off', !x.en.checked); });
-    } catch {}
-  } else if (topic === 'sensor/data' && !useDb) {
-    try {
-      const j = JSON.parse(m);
-      if (j.temperature != null) env = { temperature: j.temperature, humidity: j.humidity };
-      const r = { distance: j.distance, alert: j.alert, created_at: new Date().toTimeString().slice(0, 8) };
-      series.push(r); if (series.length > 60) series.shift();
-      if (j.alert && j.distance != null) { alerts.unshift(r); alerts.length = Math.min(alerts.length, 8); }
-      renderStat();
-    } catch {}
-  } else if (topic === 'light' && !useDb) { light = m.endsWith('1') ? 1 : 0; renderStat(); }
 });
-setInterval(() => pub('walle/heartbeat', 1), 300);
-
-for (const a of Object.keys(D.anims)) {
-  const b = document.createElement('button'); b.textContent = ANIM_ZH[a] || a;
-  b.onclick = () => { pub('walle/cmd/anim', a); if (localOn()) sim.startAnim(a, onSimSound); };
-  $('anims').append(b);
+const lens = Object.fromEntries(Object.entries(D.sounds).map(([k, v]) => [k, v.segs.reduce((a, g) => a + g[0], 0)]));
+function sound(name) {
+  bus.publish('walle/cmd/sound', name); puff(name === 'startled' ? 3 : 1); soundUntil = performance.now() + (lens[name] || 500) + 700;      // 這段時間不聽，免得被自己嚇到
+  if (bus.mode !== 'sim') return;
+  const pcm = E.render(name, (Math.random() * 1e9) | 0), b = actx.createBuffer(1, pcm.length, D.SR), c = b.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) c[i] = pcm[i] / 32768; const s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start();
 }
-for (const s of Object.keys(D.sounds)) {
-  const b = document.createElement('button'); b.textContent = SOUND_ZH[s] || s;
-  b.onclick = () => { pub('walle/cmd/sound', s); if (localOn()) playLocal(s); };
-  $('sounds').append(b);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const pose = f => bus.publish('walle/cmd/pose', JOINTS.map(j => f[j] ?? -1).join(','));
+async function perform(frames) {
+  const id = ++run; acting = true; let moving = false; const beat = setInterval(() => moving && bus.publish('walle/heartbeat', 1), 250);
+  try {
+    for (const f of frames) {
+      if (id !== run) return;
+      if (JOINTS.some(j => f[j] != null)) pose(f);
+      if (f.sound) sound(f.sound);
+      if (f.drive) { moving = f.drive.some(Boolean); bus.publish('walle/cmd/drive', f.drive.join(',')); }
+      await wait(f.ms);
+    }
+  } finally { clearInterval(beat); if (moving) bus.publish('walle/cmd/drive', '0,0'); if (id === run) acting = false; }
 }
-// ---------- 音量 ----------
-let lastVol = 0;
-$('vol').oninput = () => { $('volN').textContent = $('vol').value; if (performance.now() - lastVol > 120) { lastVol = performance.now(); pub('walle/cmd/volume', $('vol').value); } };
-$('vol').onchange = () => pub('walle/cmd/volume', $('vol').value);
+const show = t => { if ($('say').textContent !== t) $('say').textContent = t; };
 
-// ---------- 說話：瀏覽器聽懂一句話 → WALL-E 用動作和聲音回應 ----------
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0', MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const ARM = 6, WKEY = 'walle.waves';             // 右手
+let learned = []; try { learned = JSON.parse(localStorage.getItem(WKEY)) || []; } catch {}
+const keep = () => { try { localStorage.setItem(WKEY, JSON.stringify(L.learned)); } catch {} };
+const L = createLearner({ learned });
+
+// ---------- 他的右手：直接控制脈寬，跳過動作引擎的慢速加減速，才跟得上人的速度 ----------
+let cal = null, enabled = true, held = false, lastUs = 0, lastSend = 0, his = HOME;
+bus.on('message', (t, m) => { if (t === 'walle/state') try { const j = JSON.parse(m); if (Array.isArray(j.cal)) cal = j.cal[ARM]; if (typeof j.en === 'string') enabled = j.en[ARM] !== '0'; } catch {} });
+function arm(v, force) {
+  his = v; const n = performance.now(); if (!force && n - lastSend < 45) return; lastSend = n; if (!enabled) return;
+  if (cal) { const us = Math.round(cal[0] + (cal[1] - cal[0]) * Math.max(0, Math.min(100, v)) / 100); if (us !== lastUs) { lastUs = us; held = true; bus.publish('walle/cmd/raw', `${ARM},${us}`); } }
+  else bus.publish('walle/cmd/pose', `-1,-1,-1,-1,-1,-1,${Math.round(v)}`);          // 舊韌體沒有 raw：會動，但比較慢
+}
+function letGo() { if (held) { held = false; lastUs = 0; bus.publish('walle/cmd/raw', 'release'); } }
+
+let playing = null, following = false, det = null, yours = [], mine = [], frameAt = -1, body = 0;
+const armBusy = () => following || !!playing;
+async function wave(curve, say, snd, delay) {   // 用你教的揮手動
+  if (playing) return; run++; acting = false; const me = playing = { curve, t0: Infinity }; await wait(delay); if (playing !== me) return;
+  if (say) show(say); buzz(snd === 'greet' ? 'hello' : 'learn'); if (snd) sound(snd); me.t0 = performance.now();
+}
+function dropArm() { playing = null; following = false; if (held) { arm(HOME, true); letGo(); } }
+async function loadEyes() {                      // 看得懂手勢的模型，叫醒之後在背景下載；下載不到他照樣活著，只是學不了
+  if (det) return;
+  try {
+    const { FilesetResolver, PoseLandmarker } = await import(MP + '/vision_bundle.mjs'), f = await FilesetResolver.forVisionTasks(MP + '/wasm');
+    const make = d => PoseLandmarker.createFromOptions(f, { baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 1 });
+    det = await make('GPU').catch(() => make('CPU'));
+  } catch (e) { console.warn(e); $('note').textContent = '手勢模型下載不到，他暫時學不了揮手'; }
+}
+function watch() {
+  if (!awake) return; requestAnimationFrame(watch); const n = performance.now(), v = $('cam');
+  if (playing && n >= playing.t0) {
+    const k = (n - playing.t0) / STEP, c = playing.curve, i = Math.floor(k);
+    if (i >= c.length - 1) { arm(HOME, true); playing = null; letGo(); } else { arm(c[i] + (c[i + 1] - c[i]) * (k - i)); if (i !== playing.i) { playing.i = i; if (i > 1 && (c[i] - c[i - 1]) * (c[i + 1] - c[i]) < 0) buzz('turn'); } }   // 手擺到底就輕震一下
+  }
+  if (det && v.videoWidth && v.currentTime !== frameAt) {
+    frameAt = v.currentTime; const r = det.detectForVideo(v, n), p = r.landmarks[0]?.map(q => ({ x: q.x * v.videoWidth, y: q.y * v.videoHeight, visibility: q.visibility }));
+    const o = L.see(n, p); yours.push([n, o.y]); if (p) { soul.s.seen = Date.now(); body = n; }
+    if (!playing) {
+      if (o.follow) { if (!following) { following = true; run++; acting = false; soul.s.bored = 0; soul.s.tries = 0; } arm(o.y); }
+      else if (following) { following = false; arm(HOME, true); letGo(); }
+      if (o.learned) { keep(); aiUi(); following = false; wave(o.learned, '這樣？', 'wonder', 700); }
+    }
+  }
+  mine.push([n, armBusy() ? his : HOME]);
+}
+
+// ---------- 感官：全部在這台裝置上算，畫面和聲音不離開瀏覽器（開了 AI 才會偶爾送一張） ----------
+let media = null, prev = null, ear = null, buf, base = .02, ears = null, words = '', wordsAt = 0;
+const eye = document.createElement('canvas'), ec = eye.getContext('2d', { willReadFrequently: true }); eye.width = 48; eye.height = 36;
+const q = { motion: 0, x: .5, y: .4, near: 0, loud: 0, talking: false, dark: false, busy: false, words: false }; let talk = 0, light = null;
+function see() {
+  const v = $('cam'); if (!v.videoWidth) { q.motion = 0; return; }
+  ec.drawImage(v, 0, 0, 48, 36); const d = ec.getImageData(0, 0, 48, 36).data, g = new Uint8Array(48 * 36); let sum = 0;
+  for (let i = 0; i < g.length; i++) { g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10; sum += g[i]; }
+  const mean = sum / g.length; let n = 0, sx = 0, sy = 0;
+  if (prev && Math.abs(mean - light) < 12) for (let i = 0; i < g.length; i++) if (Math.abs(g[i] - prev[i]) > 16) { n++; sx += i % 48; sy += i / 48 | 0; }
+  q.motion = n / g.length; if (n) { q.x = sx / n / 47; q.y = sy / n / 35; }
+  q.dark = mean < 28; prev = g; light = mean;
+}
+function listenLevel() {
+  q.loud = 0; if (!ear || performance.now() < soundUntil) { q.talking = false; talk = 0; return; }
+  ear.getFloatTimeDomainData(buf); let e = 0; for (const v of buf) e += v * v; e = Math.sqrt(e / buf.length);
+  if (e < base * 2) base += (Math.max(.004, e) - base) * .03;                // 慢慢學會這個房間平常有多吵
+  q.loud = Math.min(1, e / Math.max(.18, base * 9));
+  talk = Math.max(0, Math.min(1.2, talk + (e > base * 2.6 ? .1 : -.05))); q.talking = talk > .3;
+}
+function touchNear() {
+  const real = bus.mode !== 'sim' || !media, d = real ? ctx.distance : null;  // 模擬的距離是假的，有鏡頭就不看它
+  q.near = Math.max(d ? Math.max(0, Math.min(1, 1.15 - d / 60)) : 0, q.motion > .5 ? 1 : 0);
+}
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const INTENTS = [
-  [/你好|嗨|哈囉|hello|hi|早安|晚安/i, 'greet'],
-  [/開心|好棒|厲害|讚|喜歡|愛你|乖/, 'happy'],
-  [/難過|傷心|哭|對不起|再見|拜拜/, 'sad'],
-  [/不要|不行|搖頭|不是/, 'no'],
-  [/嚇|小心|哇|碰/, 'startled'],
-  [/休息|睡覺|回去|原位|停/, 'rest'],
-  [/看|什麼|你是誰|好奇|那是/, 'curious'],
-];
-const MOVES = [[/前進|過來|來這/, [50, 50]], [/後退|退後/, [-50, -50]], [/左轉|左邊/, [-45, 45]], [/右轉|右邊/, [45, -45]]];
-function respond(text) {
-  for (const [re, d] of MOVES) if (re.test(text)) { pub('walle/cmd/drive', d.join(',')); setTimeout(() => pub('walle/cmd/drive', '0,0'), 1200); pub('walle/cmd/sound', 'tracks'); return; }
-  const hit = INTENTS.find(([re]) => re.test(text)), a = hit ? hit[1] : 'curious';
-  pub('walle/cmd/anim', a); if (localOn()) sim.startAnim(a, onSimSound);
+function hearWords() {                                                        // 聽得懂的字只是另一種感官，不用按
+  if (!SR || !awake || /Android/i.test(navigator.userAgent)) return;          // Android 每次重啟都會「叮」，只用音量
+  const e = ears = new SR(); e.lang = 'zh-TW'; e.continuous = true;
+  e.onresult = v => { const r = v.results[v.results.length - 1]; if (r.isFinal && performance.now() > soundUntil) { words = r[0].transcript.trim(); wordsAt = performance.now(); } };
+  e.onerror = v => { if (v.error === 'not-allowed' || v.error === 'service-not-allowed' || v.error === 'network') ears = null; };
+  e.onend = () => { if (awake && ears === e) setTimeout(hearWords, 400); };
+  try { e.start(); } catch {}
 }
-let rec = null;
-if (!SR) { $('talkBtn').disabled = true; $('heard').textContent = '這個瀏覽器不支援語音，請用 Chrome 或 Edge'; }
-$('talkBtn').onclick = () => {
-  if (!SR) return;
-  if (rec) { rec.stop(); return; }
-  rec = new SR(); rec.lang = 'zh-TW'; rec.interimResults = true; rec.maxAlternatives = 1;
-  $('talkBtn').classList.add('on'); $('talkBtn').textContent = '聽…'; $('heard').textContent = '';
-  rec.onresult = e => { const r = e.results[e.results.length - 1]; $('heard').textContent = r[0].transcript; if (r.isFinal) respond(r[0].transcript); };
-  rec.onerror = e => { $('heard').textContent = e.error === 'not-allowed' ? '要允許使用麥克風' : '沒聽清楚，再說一次'; };
-  rec.onend = () => { rec = null; $('talkBtn').classList.remove('on'); $('talkBtn').textContent = '說話'; };
-  rec.start();
+function photo() { const v = $('cam'); if (!v.videoWidth) return null; const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * v.videoHeight / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7).split(',')[1]; }
+
+// ---------- 活著 ----------
+let soul = null, pondering = false, last = 0;
+async function ponder(text, spoken) {
+  if (pondering) return; pondering = true; const r = await think(text, ctx, key.get() ? photo() : null); pondering = false;
+  if (!awake || (!spoken && r.by !== 'ai')) return; if (r.error) $('note').textContent = r.error;
+  if (armBusy()) return; if (!spoken) { if (acting) return; r.light = null; for (const f of r.frames) delete f.drive; }   // 自己起意時不開車、不動燈，免得從桌上掉下去
+  if (r.light !== null) bus.publish('control', r.light ? '1' : '0');
+  if (r.say) show(r.say); perform(r.frames);
+}
+function live() {
+  if (!awake) return; const n = Date.now(), dt = Math.min(.5, (n - last) / 1000); last = n;
+  see(); listenLevel(); touchNear(); q.busy = acting || armBusy(); q.words = !!words && performance.now() - wordsAt < 3000;
+  if (words) { const w = words; words = ''; if (key.get() || knows(w)) { soul.s.bored = 0; soul.s.tries = 0; soul.s.seen = n; ponder(w, true); } }
+  if (body && performance.now() - body > 4000) { soul.s.seen = Math.min(soul.s.seen, n - 26000); body = 0; }   // 看得到人的時候，4 秒看不到就是走了
+  const o = soul.tick(n, dt, q);
+  if (o.thought && !(o.arrived && L.learned.length)) show(o.thought);
+  const yoursWave = o.arrived && L.pick();        // 你回來了：學過就用你的揮手打招呼
+  if (yoursWave) wave(yoursWave, /回來|沒來/.test(o.thought) ? o.thought : '嗨', 'greet', 250);
+  else if (o.frames && (o.interrupt || (!acting && !armBusy()))) { if (o.interrupt) { dropArm(); buzz('startle'); } perform(o.frames); }
+  else if (o.gaze && !acting && !armBusy()) pose(o.gaze);
+  if (o.wonder && key.get()) ponder(o.wonder, false);
+}
+$('wake').onclick = async () => {
+  actx ??= new AudioContext(); actx.resume(); $('wake').disabled = true; $('note').textContent = '';
+  const ask = c => navigator.mediaDevices?.getUserMedia(c).catch(() => null), audio = { echoCancellation: true, noiseSuppression: false, autoGainControl: false };
+  media = await ask({ video: { width: 640 }, audio }) || await ask({ audio }) || await ask({ video: { width: 640 } }) || null;
+  if (media?.getVideoTracks().length) { $('cam').srcObject = media; $('cam').hidden = false; await $('cam').play().catch(() => {}); } else $('note').textContent = '他看不到，只能靠感測頭';
+  if (media?.getAudioTracks().length) { ear = actx.createAnalyser(); ear.fftSize = 2048; buf = new Float32Array(2048); actx.createMediaStreamSource(media).connect(ear); }
+  soul = createSoul({ saved: load(), save: v => { try { localStorage.setItem('walle.soul', JSON.stringify(v)); } catch {} } });
+  document.documentElement.classList.remove('asleep'); awake = true; last = Date.now(); $('wake').hidden = true; $('wake').disabled = false; $('rest').hidden = false; bus.publish('walle/cmd/idle', 0);
+  show('…'); await perform([{ ms: 700, head: 50, nod: 0, neck: 0, eyeR: 0, eyeL: 0, armL: 20, armR: 20 }, { ms: 600, eyeR: 45, sound: 'servo' }, { ms: 500, eyeR: 5 }, { ms: 900, eyeR: 40, eyeL: 40, nod: 30, sound: 'curious' }]);
+  hearWords(); if (media?.getVideoTracks().length) loadEyes(); watch(); if (awake) beatId = setInterval(live, 100);
 };
+let beatId = 0;
+function rest() {
+  if (!awake) return; awake = false; document.documentElement.classList.add('asleep'); dropArm(); run++; acting = false; clearInterval(beatId); ears?.abort(); ears = null; media?.getTracks().forEach(t => t.stop()); media = null; ear = null; prev = null; $('cam').srcObject = null; $('cam').hidden = true;
+  bus.publish('walle/cmd/drive', '0,0'); pose({ head: 50, nod: 0, neck: 0, eyeR: 0, eyeL: 0, armL: 20, armR: 20 }); bus.publish('walle/cmd/idle', 1);
+  $('wake').hidden = false; $('rest').hidden = true; show('');
+}
+$('rest').onclick = rest; addEventListener('pagehide', rest);
+addEventListener('keydown', e => { if (e.key === 'Escape' || (e.key === ' ' && awake && e.target === document.body)) rest(); });
 
-$('idle').onclick = () => { const on = !isOn($('idle')); toggle($('idle'), on); pub('walle/cmd/idle', on ? 1 : 0); };
-$('localSound').onclick = () => toggle($('localSound'), !localOn());
-
-const rows = D.servos.map((s, i) => {
-  const r = document.createElement('div'); r.className = 'servo';
-  r.innerHTML = `<input type="checkbox" checked aria-label="啟用${ZH[s.name]}"><label class="nm" for="sv${i}">${ZH[s.name]}</label><div class="track"><div class="rail"></div><div class="tgt"></div><div class="pos"></div>
-    <input id="sv${i}" type="range" min="0" max="100" value="${s.rest}"></div><span class="num">${s.rest}</span>`;
-  $('servos').append(r);
-  const inp = r.querySelector('input[type=range]'), en = r.querySelector('input[type=checkbox]'); let last = 0;
-  const send = v => pub('walle/cmd/pose', D.servos.map((_, k) => k === i ? v : -1).join(','));
-  inp.oninput = () => { live.target[i] = +inp.value; if (performance.now() - last > 80) { last = performance.now(); send(+inp.value); } };
-  inp.onchange = () => send(+inp.value);
-  en.onchange = () => { r.classList.toggle('off', !en.checked); pub('walle/cmd/enable', rows.map(x => x.en.checked ? 1 : 0).join('')); };
-  return { pos: r.querySelector('.pos'), tgt: r.querySelector('.tgt'), num: r.querySelector('.num'), inp, en, row: r };
-});
-
-// ================= 校正（直接在網頁找每個關節的範圍，存在 WALL-E 上） =================
-let cal = D.servos.map(() => [1100, 1900]);
-const calRows = D.servos.map((sv, i) => {
-  const r = document.createElement('div'); r.className = 'crow';
-  r.innerHTML = `<div class="ct"><b>${ZH[sv.name]}</b><span class="rng"></span></div>
-    <div class="ct"><span></span><span class="us">1500 µs</span></div>
-    <input type="range" min="500" max="2500" step="10" value="1500" aria-label="${ZH[sv.name]} 脈寬">
-    <div class="btns"><button data-k="lo">設成 0 這端</button><button data-k="hi">設成 100 這端</button><button data-k="off">放鬆</button></div>`;
-  $('cal').append(r);
-  const inp = r.querySelector('input'), us = r.querySelector('.us'), rng = r.querySelector('.rng'); let last = 0;
-  const show = () => { rng.textContent = `0 = ${cal[i][0]} µs　100 = ${cal[i][1]} µs`; };
-  inp.oninput = () => { us.textContent = inp.value + ' µs'; if (performance.now() - last > 60) { last = performance.now(); pub('walle/cmd/raw', `${i},${inp.value}`); } };
-  inp.onchange = () => pub('walle/cmd/raw', `${i},${inp.value}`);
-  r.querySelector('[data-k=lo]').onclick = () => { cal[i][0] = +inp.value; pub('walle/cmd/cal', `${i},${cal[i][0]},${cal[i][1]}`); show(); };
-  r.querySelector('[data-k=hi]').onclick = () => { cal[i][1] = +inp.value; pub('walle/cmd/cal', `${i},${cal[i][0]},${cal[i][1]}`); show(); };
-  r.querySelector('[data-k=off]').onclick = () => pub('walle/cmd/raw', `${i},0`);
-  show();
-  return { show, inp, us };
-});
-$('calBtn').onclick = () => {
-  const on = !isOn($('calBtn')); toggle($('calBtn'), on);
-  $('cal').hidden = !on; $('servos').hidden = on;
-  if (on) calRows.forEach((r, i) => { const mid = Math.round((cal[i][0] + cal[i][1]) / 2 / 10) * 10; r.inp.value = mid; r.us.textContent = mid + ' µs'; });
-  else pub('walle/cmd/raw', 'release');
+// ---------- AI 開關 ----------
+function aiUi() { const on = !!key.get(); $('aiBtn').textContent = on ? '想像力已開啟' : '給他想像力'; $('aiOff').hidden = !on; $('forget').textContent = '忘掉學過的揮手'; $('forget').hidden = !L.learned.length; }
+$('forget').onclick = () => { L.forget(); keep(); aiUi(); };
+$('aiBtn').onclick = () => { $('key').value = ''; $('aiMsg').textContent = ''; $('ai').showModal(); };
+$('aiOff').onclick = () => { key.set(''); memory.clear(); aiUi(); $('ai').close(); };
+$('aiOk').onclick = async () => {
+  const k = $('key').value.trim(); if (!k) return $('key').focus();
+  $('aiOk').disabled = true; $('aiMsg').textContent = '試試看…';
+  try { await testKey(k); key.set(k); aiUi(); $('ai').close(); if (awake) show('！'); }
+  catch (e) { $('aiMsg').textContent = e.status === 429 ? '這把金鑰的免費額度暫時用完了，等一下再試。' : e.status ? '這把金鑰不能用，請再複製一次。' : '連不到 Google，請檢查網路。'; }
+  $('aiOk').disabled = false;
 };
+$('key').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('aiOk').click(); } };
+aiUi();
 
-let joy = [0, 0], drive = [0, 0], lastDrive = 0;
-const stick = $('stick'), knob = $('knob');
-function setJoy(x, y) {
-  joy = [x, y];
-  drive = [Math.round(Math.max(-1, Math.min(1, y + x)) * 100), Math.round(Math.max(-1, Math.min(1, y - x)) * 100)];
-  knob.style.transform = `translate(${x * 110}%,${-y * 110}%)`;
-  sendDrive(true);
+// ---------- 背後的線：他全身 7 個關節最近 10 秒真正的動作 ----------
+const pc = $('pulse'), g = pc.getContext('2d'); let W = 0, H = 0;
+new ResizeObserver(() => { const d = Math.min(2, devicePixelRatio || 1); W = pc.clientWidth; H = pc.clientHeight; pc.width = W * d; pc.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }).observe(pc);
+const BASE = [50, 20, 0, 30, 30, 40, 40];
+// 灰塵：平常慢慢飄，他一出聲就被震開
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, dust = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 1.8, vx: 0, vy: 0, k: Math.random() * 7 }));
+function puff(p) { for (const d of dust) { const dx = d.x - .5, dy = (d.y - .5) * .5, m = Math.hypot(dx, dy) + .08; d.vx += dx / m * .0035 * p / (m * 4); d.vy += dy / m * .006 * p / (m * 4); } }
+function drawDust(now) {
+  g.fillStyle = document.documentElement.classList.contains('asleep') ? '#8f8362' : '#a8792a';
+  for (const d of dust) { if (!calm) { d.vx *= .95; d.vy *= .95; d.x = (d.x + d.vx + .00012 + Math.sin(now / 3000 + d.k) * .00012 + 1) % 1; d.y = (d.y + d.vy - .00018 + 1) % 1; } g.globalAlpha = .25 + .3 * Math.sin(now / 1400 + d.k) ** 2; g.beginPath(); g.arc(d.x * W, d.y * H, d.r, 0, 7); g.fill(); }
 }
-function sendDrive(force) { if (force || performance.now() - lastDrive > 150) { lastDrive = performance.now(); pub('walle/cmd/drive', drive.join(',')); } }
-function move(e) {
-  const r = stick.getBoundingClientRect(), R = r.width / 2;
-  let x = (e.clientX - r.left - R) / R, y = -(e.clientY - r.top - R) / R; const m = Math.hypot(x, y);
-  if (m > 1) { x /= m; y /= m; }
-  setJoy(x, y);
-}
-stick.addEventListener('pointerdown', e => { stick.setPointerCapture(e.pointerId); stick.classList.add('active'); move(e); });
-stick.addEventListener('pointermove', e => { if (stick.classList.contains('active')) move(e); });
-const end = () => { stick.classList.remove('active'); setJoy(0, 0); };
-stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
-const keys = new Set();
-function keyJoy() {
-  const y = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
-  const x = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-  setJoy(x * 0.6, y * 0.6);
-}
-addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
-  const k = e.key.toLowerCase();
-  if (k === ' ') { keys.clear(); setJoy(0, 0); e.preventDefault(); return; }
-  if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { keys.add(k); keyJoy(); e.preventDefault(); }
-});
-addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); keyJoy(); });
-addEventListener('blur', () => { keys.clear(); setJoy(0, 0); });
-
-let t0 = performance.now();
-function frame(now) {
-  const dt = Math.min(0.1, (now - t0) / 1000); t0 = now;
-  sim.step(dt, localOn() ? onSimSound : null);
-  if (joy[0] || joy[1]) sendDrive(false);
-  rows.forEach((r, i) => {
-    r.pos.style.left = live.pose[i] + '%'; r.tgt.style.left = live.target[i] + '%'; r.num.textContent = Math.round(live.pose[i]);
-    if (document.activeElement !== r.inp) r.inp.value = live.target[i];
-  });
-  [['mL', 'tL', live.drive[0]], ['mR', 'tR', live.drive[1]]].forEach(([m, t, v]) => {
-    const el = $(m); el.style.left = (v < 0 ? 50 + v / 2 : 50) + '%'; el.style.width = Math.abs(v) / 2 + '%'; $(t).textContent = Math.round(v);
-  });
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-if (matchMedia('(min-width:901px)').matches) $('sndBox').open = true;
-
+(function draw() {
+  const now = performance.now(), T = 10000; g.clearRect(0, 0, W, H); drawDust(now); const ink = getComputedStyle(pc).color, B = 240; while (hist.length > 2 && hist[1].a < now - T) hist.shift();
+  const L = hist.at(-1), pts = L ? [...hist, { ...L, a: now }] : [{ a: now - T, p: BASE }, { a: now, p: BASE }];
+  for (let i = 0; i < 7; i++) {
+    g.beginPath(); pts.forEach((r, k) => { const x = W * (1 - (now - r.a) / T), y = H / 2 + (i - 3) * 7 - (r.p[i] - BASE[i]) * B / 230; k ? g.lineTo(x, y) : (g.moveTo(-5, y), g.lineTo(x, y)); });
+    g.strokeStyle = ink; g.globalAlpha = .75; g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke();
+  }
+  while (yours.length > 2 && yours[1][0] < now - T) yours.shift(); while (mine.length > 2 && mine[1][0] < now - T) mine.shift();
+  for (const [a, c, w] of [[mine, ink, 6], [yours, '#a8512a', 2.5]]) {       // 粗線：他的右手；紅線：你的手。只在有動作時出現
+    let pen = false; g.globalAlpha = 1; g.beginPath(); a.forEach(([t, v]) => { if (Math.abs(v - HOME) < 1) { pen = false; return; } const x = W * (1 - (now - t) / T), y = H / 2 + 21 - (v - HOME) * B / 150; pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; });
+    g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.stroke();
+  }
+  requestAnimationFrame(draw);
+})();
+if (location.hash.startsWith('#p=')) location.replace('manual.html' + location.hash);   // 分享的動作譜在「手動」頁播放
 await ready;
-useDb = bus.hasServer && bus.mode === 'own';
-if (useDb) { poll(); setInterval(poll, 2000); } else renderStat();
 </script>

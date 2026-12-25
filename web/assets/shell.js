@@ -1,5 +1,6 @@
 // 共用外框：每頁加 <script type="module" src="(相對路徑)/assets/shell.js" data-page="status|control|wiring|install"></script>
 // 插入標題列、導覽、狀態列（連線／WALL-E／感測頭指示燈）和連線設定。
+import './haptic.js';
 import { bus, ready, ROOT, loadSettings, saveSettings, PUBLIC_BROKER } from './bus.js';
 
 const me = document.querySelector('script[src$="assets/shell.js"]'), page = me?.dataset.page || '';
@@ -10,16 +11,19 @@ link('stylesheet', new URL('assets/ui.css', ROOT));
 link('icon', "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='10' rx='1' fill='%23e3a919'/%3E%3Crect x='4' y='5' width='2' height='6' fill='%2323251f'/%3E%3Crect x='7' y='5' width='2' height='6' fill='%2323251f'/%3E%3Crect x='10' y='5' width='2' height='6' fill='%239d9886'/%3E%3C/svg%3E");
 if (!document.title.includes('控制中心')) document.title += '｜WALL-E 控制中心';
 
-const NAV = [['console', '', '控制台'], ['wiring', 'bench/', '接線', 'minor'], ['install', 'install/', '安裝', 'minor']];   // minor：組裝用的工具頁
+const NAV = [['manual', 'manual.html', '手動操控'], ['wiring', 'bench/', '接線'], ['install', 'install/', '安裝']];   // 首頁只有他；其他都收在「工具」
 const top = document.createElement('header'); top.className = 'top';
-top.innerHTML = `<a class="mark" href="${new URL('./', ROOT)}">WALL-E <small>控制中心</small></a><nav class="nav" aria-label="主要頁面">${NAV.map(([k, h, t, c]) => `<a href="${new URL(h, ROOT)}"${c ? ` class="${c}"` : ''}${k === page ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+top.innerHTML = `<a class="mark" href="${new URL('./', ROOT)}">WALL-E</a><details class="tools"><summary>工具</summary><div id="toolsMenu">${NAV.map(([k, h, t]) => `<a href="${new URL(h, ROOT)}"${k === page ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div></details>`;
+const menu = top.querySelector('.tools');
+document.addEventListener('click', e => { if (menu.open && (!menu.contains(e.target) || e.target.closest('#toolsMenu'))) menu.open = false; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.open = false; });
 const rail = document.createElement('div'); rail.className = 'rail'; rail.setAttribute('aria-live', 'polite');
 rail.innerHTML = `<button class="lamp conn" id="lConn" data-s="off" aria-haspopup="dialog"><i></i>連線 <b>連線中…</b></button>
 <span class="lamp" id="lRobot" data-s="off"><i></i>WALL-E <b>未連線</b></span>
 <span class="lamp" id="lSensor" data-s="off"><i></i>感測頭 <b>未連線</b></span>
 <span class="spacer"></span><span class="muted num" id="lClock"></span>`;
 document.body.prepend(top, rail);
-document.body.classList.add('shell');
+document.body.classList.add('shell'); if (page === 'home') document.body.classList.add('home');
 
 // ---------- 連線設定 ----------
 const dlg = document.createElement('dialog'); dlg.className = 'conn-dlg';
